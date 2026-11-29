@@ -4,9 +4,10 @@ A backgrounded wait once ended with exit code 0 after one poll and no
 output, while the PR was still waiting on CI. The skill now counts a wait
 as finished only on a printed result line, so every way the loop ends on
 its own (a final state or its deadline) must print one on stdout: under
-the Monitor tool only stdout lines become notifications. The loop's own
-deadline must also come before Monitor's 30-minute cap, or the monitor
-kills it first and the ``timeout`` line is never printed.
+the Monitor tool only stdout lines become notifications. The ``timeout``
+line, printed one sleep and one poll after the loop's own deadline, must
+also come before Monitor's 30-minute cap, or the monitor kills the loop
+first and the line is never printed.
 
 The loops are taken from SKILL.md as written and run with ``gh`` and
 ``sleep`` replaced by shell functions: ``gh`` answers from environment
@@ -27,6 +28,8 @@ SKILL = Path(__file__).resolve().parent.parent / "plugins" / "mission" / "skills
 BASH = shutil.which("bash")
 TIMEOUT_SECONDS = 30
 MONITOR_CAP_SECONDS = 1800
+# Room for the poll's gh calls after the last sleep (an estimate)
+POLL_MARGIN_SECONDS = 20
 FENCE = re.compile(r"^[ \t]*```sh\n(.*?)^[ \t]*```", re.DOTALL | re.MULTILINE)
 PRELUDE = """\
 sleep() { SECONDS=$((SECONDS + 1000)); }
@@ -102,10 +105,13 @@ class WaitLoopTest(unittest.TestCase):
         self.assert_line(result, "timeout: head=abc123")
 
     def test_deadlines_end_before_the_monitor_cap(self) -> None:
+        # The deadline is checked before each sleep, so the timeout line
+        # comes one sleep and one poll after it
         for name, loop in (("merge", MERGE_LOOP), ("dependabot", DEPENDABOT_LOOP)):
             with self.subTest(loop=name):
                 deadline = int(re.search(r"SECONDS \+ (\d+)", loop).group(1))
-                self.assertLess(deadline, MONITOR_CAP_SECONDS)
+                interval = int(re.search(r"sleep (\d+)", loop).group(1))
+                self.assertLessEqual(deadline + interval + POLL_MARGIN_SECONDS, MONITOR_CAP_SECONDS)
 
 
 if __name__ == "__main__":
