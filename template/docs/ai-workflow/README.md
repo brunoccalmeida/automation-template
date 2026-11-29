@@ -13,4 +13,4 @@ The rules live in the repository:
 - [.claude/rules/core.md](../../.claude/rules/core.md): the rules every project shares, loaded in every chat; it comes from the template and is not edited here;
 - [.claude/rules/](../../.claude/rules/): the other files load only when the agent works on the paths in their `paths:` frontmatter.
 
-Document templates: [ADR](../adr/template.md), [spike report](../spikes/template.md). Policies: [flaky tests](../FLAKY_TESTS.md), [known issues](../KNOWN_ISSUES.md).
+Document templates: [ADR](../adr/template.md), [spike report](../spikes/template.md). Policies: [flaky tests](../FLAKY_TESTS.md), [known issues](../KNOWN_ISSUES.md). Domain: [business rules](../BUSINESS.md).

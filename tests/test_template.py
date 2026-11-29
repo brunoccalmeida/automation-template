@@ -32,6 +32,7 @@ ALWAYS_LOADED_LINE_LIMIT = 200
 DOCUMENTS = {
     "docs/PROJECT_SESSION_SUMMARY.md": "Session summary",
     "docs/KNOWN_ISSUES.md": "Known issues",
+    "docs/BUSINESS.md": "Business rules",
     "docs/FLAKY_TESTS.md": "Flaky test policy",
     "docs/adr/README.md": "Architecture Decision Records",
     "docs/adr/template.md": "N. Title of the decision",
@@ -45,6 +46,7 @@ PROJECT_OWNED = (
     "CLAUDE.md",
     "docs/PROJECT_SESSION_SUMMARY.md",
     "docs/KNOWN_ISSUES.md",
+    "docs/BUSINESS.md",
     "docs/adr/README.md",
     ".github/workflows/ci.yml",
     ".github/dependabot.yml",
@@ -84,7 +86,7 @@ REVIEWER_LISTS = ("Self-check", "Fixed", "False positives", "False negatives")
 STACK_TERMS = (
     "npm", "npx", "node", "nodejs", "yarn", "pnpm", "typescript", "javascript", "prettier", "eslint",
     "playwright", "cypress", "jest", "vitest", "selenium", "python", "pip", "poetry", "pytest",
-    "java", "maven", "gradle", "dotnet", "BASE_URL",
+    "java", "maven", "gradle", "dotnet", "gherkin", "cucumber", "BASE_URL",
 )
 # Links the core ships unresolved on purpose: placeholders the project fills
 # in when it copies a template, as (file, target)
@@ -306,6 +308,15 @@ class GeneratedProjectTest(unittest.TestCase):
         for claude_md in (self.project / "CLAUDE.md", TEMPLATE_ROOT / "CLAUDE.md"):
             with self.subTest(path=claude_md):
                 self.assertTrue(re.search(rf"(?m)^{key} \S", claude_md.read_text(encoding="utf-8")), f"{claude_md} has no `{key} <language>` line")
+
+    def test_claude_md_names_the_business_document_by_path(self) -> None:
+        # The main session and the reviewer both load CLAUDE.md; a path, not
+        # an @import, keeps the document out of every session's context until
+        # a mission needs it (memory docs: imports "don't reduce its context cost")
+        claude_md = (self.project / "CLAUDE.md").read_text(encoding="utf-8")
+        self.assertIn("## Business rules", claude_md)
+        self.assertIn("(docs/BUSINESS.md)", claude_md)
+        self.assertNotIn("@docs/BUSINESS.md", claude_md)
 
     def test_unanswered_contracts_take_their_defaults(self) -> None:
         # A project generated from the core alone has no stack, so no command

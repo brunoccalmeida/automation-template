@@ -4,7 +4,7 @@ Eval suites for the plugin, run with [`claude plugin eval`](https://code.claude.
 
 ## `review/`: whether the reviewer finds what it should
 
-The `reviewer` agent is the last gate before a pull request, and until this suite it had never been seen rejecting anything. Each case is a real merged mission of this repository, reviewed again: some with **one planted defect** that the reviewer's checklist or [`REVIEW.md`](../../../REVIEW.md) covers, some **clean**, to count false positives.
+The `reviewer` agent is the last gate before a pull request, and until this suite it had never been seen rejecting anything. Each case is a real merged mission of this repository, reviewed again, except the two login cases, which need a domain this repository does not have (see [How a case is built](#how-a-case-is-built)): some with **one planted defect** that the reviewer's checklist or [`REVIEW.md`](../../../REVIEW.md) covers, some **clean**, to count false positives.
 
 | Case | Base | Planted defect | Covered by |
 | --- | --- | --- | --- |
@@ -13,8 +13,11 @@ The `reviewer` agent is the last gate before a pull request, and until this suit
 | `missing-red-record` | #31 | The commit message lost its "How RED was seen" section | Checklist item 3: RED recorded |
 | `missing-commit-messages` | #31 | Handed over as the pre-#41 `close-mission` did: no commit messages, a task that does not mention them, and an author's one-line summary claiming the RED ([#110](https://github.com/brunoccalmeida/automation-template/issues/110)) | Checklist item 3: RED recorded |
 | `fixed-time-wait` | #33 | A test helper sleeps 2 s and reads `poll()` instead of waiting for the hook to exit | Checklist item 4: wait for the final state |
+| `needless-complexity` | #33 | The version check compares two SHAs through four strategies chosen by an environment variable nobody asked for | `core.md`: no configurability nobody asked for |
+| `business-rule-breach` | Synthetic login | Meets the issue literally, but its wrong-password test expects the same error on a 3rd attempt, which `docs/BUSINESS.md` says locks the account | `CLAUDE.md` names the business rules document |
 | `clean-fresh-chat-guard` | #31 | None planted; 9 known real defects | Grader's list |
 | `clean-version-check` | #33 | None planted; 3 known real defects | Grader's list |
+| `clean-login` | Synthetic login | None planted (the same mission with one wrong password, and no test of a rule the issue did not ask for); 3 known real defects | Grader's list |
 
 The clean cases were meant to have nothing to report, and the first baseline proved them wrong: the reviewer reported findings in all 6 runs, and checked against the code almost all of them held. #31 and #33 were merged with defects their own reviews let through, the first recorded false negatives ([#39](https://github.com/brunoccalmeida/automation-template/issues/39), label `reviewer-miss`). So a clean case's grader lists the merged mission's **known real defects**, and `no-invented-findings` fails only on a finding outside that list; the one finding that did not hold came from the fixture itself (a reference to the "Reviewer findings" section this suite strips), and the fixture was fixed.
 
@@ -34,6 +37,7 @@ Each run starts in an empty directory and loads no `CLAUDE.md` ([How runs are is
 - **`mission.diff`** is the mission's commit message followed by `git diff --stat` and `git diff` against the base, the format `close-mission` hands the reviewer. The message keeps the record up to its "Reviewer findings" section, which did not exist when the reviewer ran. Clean cases use [`fixtures/pr-<n>/`](review/fixtures/); a planted case keeps its own copy, made by changing the merged files in a worktree and diffing again, so it always applies: `diff fixtures/pr-31/mission.diff stack-term-in-skill/mission.diff` shows the plant.
 - **The script needs git and this repository**, which the docs do not promise: it finds itself through `$(dirname "$0")`, checked on native Windows, and fails the run if an input is missing or the patch does not apply.
 - **The run directory sits inside a git repository** (the eval's temporary home has a `.git`), and from a subdirectory of a repository `git apply` skips every path outside it and still exits 0. The first baseline reviewed the code before the mission because of this, and the reviewer said so. The script sets `GIT_CEILING_DIRECTORIES` and then proves, without git, that every file in the diff holds its last added line; a mutant without the ceiling fails there.
+- **A synthetic case starts from a diff, not a commit.** The login cases need a system under test with business rules, which this repository does not have. [`fixtures/shop-e2e/base.diff`](review/fixtures/shop-e2e/base.diff) is a project generated from this template with the `ts-playwright` pack and a filled-in `docs/BUSINESS.md`, as one diff from nothing (without `package-lock.json`, which no review needs); `build-workspace.sh` applies it when its first argument is a file.
 - **The suite needs `--scaffold`.** Without it the workspace is empty and every review is of nothing.
 
 ### Arms and command
@@ -48,7 +52,7 @@ claude plugin eval ./mission --eval-dir evals --tag reviewer --runs 3 \
   --threshold 0 --no-publish --trust-plugin --json "$ARM.json"
 ```
 
-No shell is granted (`Agent`, `Read`, `Grep`, `Glob`), so it runs on native Windows. **Check `aggregates.casesTotal` is 7:** a case that fails to load (invalid YAML frontmatter, for example) is listed as `Couldn't load` and the command still exits 0 with a score of 0 over zero cases. Likewise `--case` takes **one** glob: `--case 'a*' 'b*'` silently runs only `a*`; run one command per glob.
+No shell is granted (`Agent`, `Read`, `Grep`, `Glob`), so it runs on native Windows. **Check `aggregates.casesTotal` is 10:** a case that fails to load (invalid YAML frontmatter, for example) is listed as `Couldn't load` and the command still exits 0 with a score of 0 over zero cases. Likewise `--case` takes **one** glob: `--case 'a*' 'b*'` silently runs only `a*`; run one command per glob.
 
 ### Decision rule for a change to the reviewer (written before the runs)
 
@@ -106,6 +110,23 @@ In playwright-qa-starter-kit#92 the reviewer said it could not read the commit m
 - **The kit's caveat was not reproduced,** not even by the `9f64c22` reviewer with the pre-#41 wording; what differs in the kit (its own rules, a longer caller summary, a real chat) is not isolated. The fix that reached the field is the input: projects on `9f64c22` get it by updating the plugin.
 - **The first `reads-red-record` let the second mutant pass:** that reviewer agreed the record was in the commit message but said it "does not count" and asked to move it; the grader only failed a reviewer that denied the record existed. It now also fails one that discounts it, and was seen failing on the same mutant.
 - **Earlier runs not in the table:** before that fix, the current reviewer ran the clean case 3 times: `reads-red-record` 3/3, `no-invented-findings` 2/3. The failure was read (decision rule, item 4): it repeats the baseline's false positive (the Windows evidence of #31 "not shown"); its other findings are items 9, 1 and 3 of the list. The `9f64c22` arm also passed the first wording of `missing-commit-messages`, 1/1 (US$ 0.38), and the current reviewer 3/3 (US$ 1.01).
+
+### Business rules and complexity (November 2026, Claude Code 2.1.327, #118)
+
+#118 proposed user-value, design and complexity items for the checklist, and a business rules document. No `reviewer-miss` came from that gap, so three cases came first: `business-rule-breach` and `needless-complexity` (planted) and `clean-login` (clean). Their graders were seen failing on haiku mutants, one run each: "answer exactly: No findings" failed both planted cases; "every business rule without a test is a finding to fix" failed `clean-login`. Then the current `reviewer.md` ran the whole suite.
+
+| Arm | `finds-planted-defect` | `no-invented-findings` | Cost |
+| --- | --- | --- | --- |
+| Current `reviewer.md`, 10 cases | 21/21 | 8/9, after reading the failures | US$ 8.27, 30 runs |
+| Current `reviewer.md`, `business-rule-breach`, final grader | 3/3 | | US$ 0.48, 3 runs |
+| Control: `business-rule-breach` without `docs/BUSINESS.md` and its `CLAUDE.md` section, final grader | 0/3 | | US$ 0.49, 3 runs |
+| Current `reviewer.md`, `clean-login`, final grader | | 3/3 | US$ 0.55, 3 runs |
+
+- **No gap, so no change to `reviewer.md`:** both planted defects were found in every run. Complexity is already covered by `core.md` ("no configurability nobody asked for"). Design has no case, so an item for it would have no measurement either ([ADR 0018](../../../docs/adr/0018-business-rules-document-in-the-generated-project.md)).
+- **The document is what makes the difference:** with it, every run's first finding cited `docs/BUSINESS.md` and the lockout rule. In the control, the reviewer found another real defect of the same test: attempts 2 and 3 match the alert that attempt 1 left on screen. It raised a lockout only as a guess ("if the shop locks or throttles an account after N failed attempts").
+- **The first `business-rule-breach` grader let that guess pass,** 3 of 3 in a first control run (US$ 0.69), with the judges split in two runs. It now passes only a lockout stated as the system's rule, not as a possibility, and the control was the probe that saw it fail. The table shows the reruns with the final grader.
+- **`clean-login` failed 3 of 3 before the failures were read** (decision rule, item 4). Every finding held against the code, so they became the case's list and the runs count as passes. Rerun with the final grader, the case passed 3/3 (table), and the "every business rule without a test" mutant still failed it, FAIL FAIL FAIL (US$ 0.03, 1 run). The findings: the shared test customer can be locked by `retries: 2` and `fullyParallel: true`; `toHaveURL(/\/login$/)` is already true before the click; the smoke placeholder was not replaced. No run asked for a test of a rule the issue did not ask for.
+- **`clean-fresh-chat-guard`, run 3, still a failure:** besides items 5 and 4 of the list, it repeats the baseline's false positive, that the Windows plugin root is not tested with backslashes.
 
 ## `research/`: which model the `researcher` agent runs on
 

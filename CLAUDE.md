@@ -19,6 +19,10 @@ Values that the core and the [`mission`](plugins/mission/README.md) plugin use i
 
 Documentation language: English
 
+## Business rules
+
+None: the template has no system under test, so it has no `docs/BUSINESS.md`. What its changes must respect is in "Template architecture rules" below and in [`REVIEW.md`](REVIEW.md).
+
 ## Exceptions to the core
 
 - **"Code and commit messages are in English" and the documentation language above:** the review eval fixtures (`plugins/mission/evals/review/**/mission.diff`, `plugins/mission/evals/review/fixtures/`) and the graders that quote them keep their Brazilian Portuguese. Why: they are the historical diffs of merged missions, reviewed again by the suite; translating them would change what the reviewer is measured on and break the comparison with the recorded baselines.

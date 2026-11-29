@@ -23,3 +23,4 @@ An accepted record is never rewritten. A decision that changes gets a new record
 | [0015](0015-ts-playwright-pack-hardening.md) | Hardening of the `ts-playwright` pack: OSV audit, ignore sentinel, compact agent output, report as an artifact | Accepted |
 | [0016](0016-dependabot-for-the-pinned-ci-tools.md) | Dependabot for the pinned CI tools: `uv` for Copier, `npm` for the CLI with a test on `allowScripts`, the `.jinja` pins stay manual | Accepted; partly superseded by 0017 |
 | [0017](0017-pinned-ci-tools-outside-dot-github.md) | The pinned CI tools live outside `.github/`, where Dependabot cannot open pull requests for them | Accepted |
+| [0018](0018-business-rules-document-in-the-generated-project.md) | A business rules document in the generated project, named by path in `CLAUDE.md`; no new reviewer checks without a measured gap | Accepted |

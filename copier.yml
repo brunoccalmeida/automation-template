@@ -22,6 +22,7 @@ _skip_if_exists:
   - CLAUDE.md
   - docs/PROJECT_SESSION_SUMMARY.md
   - docs/KNOWN_ISSUES.md
+  - docs/BUSINESS.md
   - docs/adr/README.md
   # The project adds its own jobs to the gate's needs and its own ecosystems
   # to Dependabot, which reads a single file (ADR 0012)
