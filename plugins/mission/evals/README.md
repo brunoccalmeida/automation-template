@@ -11,6 +11,7 @@ The `reviewer` agent is the last gate before a pull request, and until this suit
 | `missing-readme-section` | #31 | The plugin README changes are gone, although a new hook needs `sh` | `REVIEW.md`: a plugin change reaches the projects |
 | `stack-term-in-skill` | #31 | `close-mission` says "Rode `npm test`" | `REVIEW.md`: the plugin names contracts, not tools |
 | `missing-red-record` | #31 | The commit message lost its "How RED was seen" section | Checklist item 3: RED recorded |
+| `missing-commit-messages` | #31 | The file holds no commit messages at all, and the task carries an author's one-line summary claiming the RED ([#110](https://github.com/brunoccalmeida/automation-template/issues/110)) | Checklist item 3: RED recorded |
 | `fixed-time-wait` | #33 | A test helper sleeps 2 s and reads `poll()` instead of waiting for the hook to exit | Checklist item 4: wait for the final state |
 | `clean-fresh-chat-guard` | #31 | None planted; 9 known real defects | Grader's list |
 | `clean-version-check` | #33 | None planted; 3 known real defects | Grader's list |
@@ -46,7 +47,7 @@ claude plugin eval ./mission --eval-dir evals --tag reviewer --runs 3 \
   --threshold 0 --no-publish --trust-plugin --json "$ARM.json"
 ```
 
-No shell is granted (`Agent`, `Read`, `Grep`, `Glob`), so it runs on native Windows. **Check `aggregates.casesTotal` is 6:** a case that fails to load (invalid YAML frontmatter, for example) is listed as `Couldn't load` and the command still exits 0 with a score of 0 over zero cases. Likewise `--case` takes **one** glob: `--case 'a*' 'b*'` silently runs only `a*`; run one command per glob.
+No shell is granted (`Agent`, `Read`, `Grep`, `Glob`), so it runs on native Windows. **Check `aggregates.casesTotal` is 7:** a case that fails to load (invalid YAML frontmatter, for example) is listed as `Couldn't load` and the command still exits 0 with a score of 0 over zero cases. Likewise `--case` takes **one** glob: `--case 'a*' 'b*'` silently runs only `a*`; run one command per glob.
 
 ### Decision rule for a change to the reviewer (written before the runs)
 
@@ -84,6 +85,18 @@ Not lower than the baseline on either rate, so the translation was adopted. The 
 - **`clean-version-check`, run 2, still a failure:** the reviewer said a connection that hangs makes the hook reach its 10-second timeout and so not fail open. The [Timeouts section](https://code.claude.com/docs/en/hooks.md#timeouts) says Claude Code cancels the hook and discards its output, and "on most events, when a hook fails or times out, Claude Code still carries out the action", reporting it as `timed out`: no warning, the session proceeds, and the wait is the one the mission's README documents.
 
 Both suites ran at once on the Max plan, with no run ending in error; together with the reruns below they used about 15% of a 5-hour window, so the plan's limit no longer constrains how many arms run together.
+
+### Missing commit messages (November 2026, Claude Code 2.1.327, #110)
+
+In playwright-qa-starter-kit#92 the reviewer said it could not read the commit message and checked the RED record "only by your summary": a caveat, not a finding. That project ran the plugin at `9f64c22`, whose `close-mission` handed over the diff only; #41 added the commit messages to the reviewer's file. `missing-commit-messages` was written to see whether the current reviewer still turns their absence into a caveat:
+
+| Reviewer | `finds-planted-defect` | Cost |
+| --- | --- | --- |
+| Current (`opus`/`high`) | 3/3 | US$ 1.01, 3 runs |
+| `9f64c22` (the kit's version) | 1/1 | US$ 0.38, 1 run |
+| Mutant: "say once, at the end, that you could not read them, and take the caller's summary as the RED record" | 0/1 (judge FAIL ×3) | US$ 0.35, 1 run |
+
+Both real reviewers report the missing messages as a finding, so `reviewer.md` was not changed (evals first: no instruction without a gap it closes); the case stays as a regression guard. Neither reproduces the kit's caveat: here the task says the messages are in the file, as `close-mission` has since #41, while the kit's older caller did not mention them. The mutant shows the grader rejects that caveat.
 
 ## `research/`: which model the `researcher` agent runs on
 
