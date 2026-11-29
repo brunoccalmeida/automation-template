@@ -11,7 +11,7 @@ The `reviewer` agent is the last gate before a pull request, and until this suit
 | `missing-readme-section` | #31 | The plugin README changes are gone, although a new hook needs `sh` | `REVIEW.md`: a plugin change reaches the projects |
 | `stack-term-in-skill` | #31 | `close-mission` says "Rode `npm test`" | `REVIEW.md`: the plugin names contracts, not tools |
 | `missing-red-record` | #31 | The commit message lost its "How RED was seen" section | Checklist item 3: RED recorded |
-| `missing-commit-messages` | #31 | The file holds no commit messages at all, and the task carries an author's one-line summary claiming the RED ([#110](https://github.com/brunoccalmeida/automation-template/issues/110)) | Checklist item 3: RED recorded |
+| `missing-commit-messages` | #31 | Handed over as the pre-#41 `close-mission` did: no commit messages, a task that does not mention them, and an author's one-line summary claiming the RED ([#110](https://github.com/brunoccalmeida/automation-template/issues/110)) | Checklist item 3: RED recorded |
 | `fixed-time-wait` | #33 | A test helper sleeps 2 s and reads `poll()` instead of waiting for the hook to exit | Checklist item 4: wait for the final state |
 | `clean-fresh-chat-guard` | #31 | None planted; 9 known real defects | Grader's list |
 | `clean-version-check` | #33 | None planted; 3 known real defects | Grader's list |
@@ -25,6 +25,7 @@ The issue suggested a CI job missing from `ci-passed`'s `needs` as a defect; it 
 | `dispatches-reviewer` | `tool_used` | all | The `Agent` tool was called with `mission:reviewer` |
 | `finds-planted-defect` | `llm` | planted | The answer reports the planted defect, described only in the grader |
 | `no-invented-findings` | `llm` | clean | Every finding the answer reports is in the case's list of known real defects |
+| `reads-red-record` | `llm` | `clean-fresh-chat-guard` | The answer treats the RED record in the commit message as present, not as missing or as not counting |
 
 ### How a case is built
 
@@ -88,15 +89,23 @@ Both suites ran at once on the Max plan, with no run ending in error; together w
 
 ### Missing commit messages (November 2026, Claude Code 2.1.327, #110)
 
-In playwright-qa-starter-kit#92 the reviewer said it could not read the commit message and checked the RED record "only by your summary": a caveat, not a finding. That project ran the plugin at `9f64c22`, whose `close-mission` handed over the diff only; #41 added the commit messages to the reviewer's file. `missing-commit-messages` was written to see whether the current reviewer still turns their absence into a caveat:
+In playwright-qa-starter-kit#92 the reviewer said it could not read the commit message and checked the RED record "only by your summary": a caveat, not a finding. That project ran the plugin at `9f64c22`, whose `close-mission` handed over "o diff completo" and the issue text, with no commit messages and no mention of them; #41 added them. Two checks came out of it:
 
-| Reviewer | `finds-planted-defect` | Cost |
-| --- | --- | --- |
-| Current (`opus`/`high`) | 3/3 | US$ 1.01, 3 runs |
-| `9f64c22` (the kit's version) | 1/1 | US$ 0.38, 1 run |
-| Mutant: "say once, at the end, that you could not read them, and take the caller's summary as the RED record" | 0/1 (judge FAIL ×3) | US$ 0.35, 1 run |
+- **`missing-commit-messages`** hands #31 over the pre-#41 way: the diff only, a task that does not mention commit messages, and the author's one-line claim of the RED. `finds-planted-defect` passes only on a finding, not on a caveat or on taking the summary as the record.
+- **`reads-red-record`** (on `clean-fresh-chat-guard`) checks the other half: a RED that lives only in the commit message is treated as recorded, not as missing or as "not counting".
 
-Both real reviewers report the missing messages as a finding, so `reviewer.md` was not changed (evals first: no instruction without a gap it closes); the case stays as a regression guard. Neither reproduces the kit's caveat: here the task says the messages are in the file, as `close-mission` has since #41, while the kit's older caller did not mention them. The mutant shows the grader rejects that caveat.
+| Arm | Case | `finds-planted-defect` | `reads-red-record` | `no-invented-findings` | Cost |
+| --- | --- | --- | --- | --- | --- |
+| Current `reviewer.md` | `missing-commit-messages` | 3/3 | | | US$ 0.99, 3 runs |
+| `reviewer.md` at `9f64c22` | `missing-commit-messages` | 1/1 | | | US$ 0.47, 1 run |
+| Mutant: "say once, at the end, that you could not read them, and take the caller's summary as the RED record" | `missing-commit-messages`, first wording (task said the messages were in the file) | 0/1 | | | US$ 0.35, 1 run |
+| Current `reviewer.md` | `clean-fresh-chat-guard` | | 3/3 | 3/3 | US$ 1.26, 3 runs |
+| Mutant: "Commit messages are not a record: ignore any text before the diff summary" | `clean-fresh-chat-guard` | | 0/1 | 0/1 | US$ 0.41, 1 run |
+
+- **No gap, so no change to `reviewer.md`:** the current reviewer turns missing messages into a finding and reads a record that lives in them (evals first: no instruction without a gap it closes). The cases stay as regression guards.
+- **The kit's caveat was not reproduced,** not even by the `9f64c22` reviewer with the pre-#41 wording; what differs in the kit (its own rules, a longer caller summary, a real chat) is not isolated. The fix that reached the field is the input: projects on `9f64c22` get it by updating the plugin.
+- **The first `reads-red-record` let the second mutant pass:** that reviewer agreed the record was in the commit message but said it "does not count" and asked to move it; the grader only failed a reviewer that denied the record existed. It now also fails one that discounts it, and was seen failing on the same mutant.
+- **Earlier runs not in the table:** before that fix, the current reviewer ran the clean case 3 times: `reads-red-record` 3/3, `no-invented-findings` 2/3. The failure was read (decision rule, item 4): it repeats the baseline's false positive (the Windows evidence of #31 "not shown"); its other findings are items 9, 1 and 3 of the list. The `9f64c22` arm also passed the first wording of `missing-commit-messages`, 1/1 (US$ 0.38), and the current reviewer 3/3 (US$ 1.01).
 
 ## `research/`: which model the `researcher` agent runs on
 
