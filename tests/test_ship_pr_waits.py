@@ -1,0 +1,118 @@
+"""Tests for the two wait loops of the mission plugin's ship-pr skill (#117).
+
+A backgrounded wait once ended with exit code 0 after one poll and no
+output, while the PR was still waiting on CI. The skill now counts a wait
+as finished only on a printed result line, so every way the loop ends on
+its own (a final state or its deadline) must print one on stdout: under
+the Monitor tool only stdout lines become notifications. The ``timeout``
+line, printed one sleep and one poll after the loop's own deadline, must
+also come before Monitor's 30-minute cap, or the monitor kills the loop
+first and the line is never printed.
+
+The loops are taken from SKILL.md as written and run with ``gh`` and
+``sleep`` replaced by shell functions: ``gh`` answers from environment
+variables, ``sleep`` advances ``SECONDS`` so a deadline passes at once.
+
+Run: python3 -m unittest discover -s tests -v
+"""
+
+import os
+import re
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+SKILL = Path(__file__).resolve().parent.parent / "plugins" / "mission" / "skills" / "ship-pr" / "SKILL.md"
+# The loops use SECONDS, a bash variable, as the skill's "(Bash)" says
+BASH = shutil.which("bash")
+TIMEOUT_SECONDS = 30
+MONITOR_CAP_SECONDS = 1800
+# Room for the poll's gh calls after the last sleep (an estimate)
+POLL_MARGIN_SECONDS = 20
+FENCE = re.compile(r"^[ \t]*```sh\n(.*?)^[ \t]*```", re.DOTALL | re.MULTILINE)
+PRELUDE = """\
+sleep() { SECONDS=$((SECONDS + 1000)); }
+gh() {
+  case "$*" in
+    *headRefOid*) echo "$FAKE_HEAD" ;;
+    *comments*) printf '%s' "$FAKE_REPLY" ;;
+    *check-runs*) echo "$FAKE_RESULT" ;;
+    *state,autoMergeRequest*) echo "$FAKE_STATE" ;;
+    *) echo "unexpected gh call: $*" >&2; return 1 ;;
+  esac
+}
+"""
+
+
+def setUpModule() -> None:
+    """Fail, never skip, when ``bash`` is missing (see the ``test`` contract)."""
+    if BASH is None:
+        raise RuntimeError("not found on PATH: bash; the loops use its SECONDS")
+
+
+def _loop(marker: str) -> str:
+    blocks = [block for block in FENCE.findall(SKILL.read_text(encoding="utf-8")) if marker in block]
+    if len(blocks) != 1:
+        raise AssertionError(f"expected one sh block with {marker!r} in {SKILL}, found {len(blocks)}")
+    return blocks[0]
+
+
+MERGE_LOOP = _loop("check-runs")
+DEPENDABOT_LOOP = _loop("dependabot[bot]")
+
+
+def _run(loop: str, **fake: str) -> subprocess.CompletedProcess:
+    script = PRELUDE + (
+        loop.replace("<n>", "42")
+        .replace("<sha>", "abc123")
+        .replace("<gate>", "ci-passed")
+        .replace("<last-comment-id>", "7")
+    )
+    env = {**os.environ, **{f"FAKE_{key.upper()}": value for key, value in fake.items()}}
+    return subprocess.run(
+        [BASH, "-c", script],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        env=env,
+        timeout=TIMEOUT_SECONDS,
+    )
+
+
+class WaitLoopTest(unittest.TestCase):
+    def assert_line(self, result: subprocess.CompletedProcess, expected: str) -> None:
+        self.assertIn(expected, result.stdout.splitlines(), f"stdout={result.stdout!r} stderr={result.stderr!r}")
+
+    def test_merge_wait_prints_its_final_line_on_stdout(self) -> None:
+        result = _run(MERGE_LOOP, state="MERGED true", result="success")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assert_line(result, "final: MERGED true ci-passed=success")
+
+    def test_merge_wait_prints_its_timeout_on_stdout(self) -> None:
+        result = _run(MERGE_LOOP, state="OPEN true", result="pending")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assert_line(result, "timeout: OPEN true ci-passed=pending")
+
+    def test_dependabot_wait_prints_its_final_line_on_stdout(self) -> None:
+        result = _run(DEPENDABOT_LOOP, head="def456", reply="")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assert_line(result, "final: head=def456 reply=")
+
+    def test_dependabot_wait_prints_its_timeout_on_stdout(self) -> None:
+        result = _run(DEPENDABOT_LOOP, head="abc123", reply="")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assert_line(result, "timeout: head=abc123")
+
+    def test_deadlines_end_before_the_monitor_cap(self) -> None:
+        # The deadline is checked before each sleep, so the timeout line
+        # comes one sleep and one poll after it
+        for name, loop in (("merge", MERGE_LOOP), ("dependabot", DEPENDABOT_LOOP)):
+            with self.subTest(loop=name):
+                deadline = int(re.search(r"SECONDS \+ (\d+)", loop).group(1))
+                interval = int(re.search(r"sleep (\d+)", loop).group(1))
+                self.assertLessEqual(deadline + interval + POLL_MARGIN_SECONDS, MONITOR_CAP_SECONDS)
+
+
+if __name__ == "__main__":
+    unittest.main()
