@@ -89,6 +89,6 @@ Principle: each piece comes in with the mission that uses it (YAGNI), and each p
 
 ## Recommended next mission
 
-**[#86](https://github.com/brunoccalmeida/automation-template/issues/86)** (P2), then [#118](https://github.com/brunoccalmeida/automation-template/issues/118) (P2).
+**[#118](https://github.com/brunoccalmeida/automation-template/issues/118)** (P2). [#86](https://github.com/brunoccalmeida/automation-template/issues/86) waits for the next scheduled Scorecard window (Sunday 2026-12-06, 14:15 UTC): the first one, on 2026-11-29, created no run ([check](https://github.com/brunoccalmeida/automation-template/issues/86#issuecomment-7259683284)).
 
 Outside this repository, the pending work in the projects (create the `reviewer-miss` label, copy `core.md` and reduce the rules to the project layer; kit#33 in the kit) runs one mission per repository.
