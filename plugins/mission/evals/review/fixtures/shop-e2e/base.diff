@@ -1,0 +1,1675 @@
+diff --git a/.claude/hooks/session-start.sh b/.claude/hooks/session-start.sh
+new file mode 100644
+index 0000000..a27c5ef
+--- /dev/null
++++ b/.claude/hooks/session-start.sh
+@@ -0,0 +1,25 @@
++#!/bin/sh
++# SessionStart hook (matchers "startup" and "clear"): the first step of the
++# mission cycle in .claude/rules/core.md, run by Claude Code instead of
++# remembered. Plain stdout enters Claude's context (Hooks reference,
++# SessionStart), capped at 10,000 characters, so it carries only the live
++# lists and points at the session summary, which is larger than that.
++#
++# A failed gh call prints its error where the list would be, so Claude sees
++# the cause instead of an empty list it would read as "nothing open". POSIX
++# sh and gh only: the core names no stack, and on Windows Claude Code runs
++# hooks through Git Bash.
++
++list() {
++  title=$1
++  shift
++  if output=$(gh "$@" 2>&1); then
++    printf '%s:\n%s\n\n' "$title" "${output:-none}"
++  else
++    printf '%s: unavailable, `gh %s` failed:\n%s\n\n' "$title" "$*" "$output"
++  fi
++}
++
++printf 'Mission start (core.md, "Mission cycle"): read the session-summary file named in the contracts table of CLAUDE.md, then propose the highest-priority mission from the lists below and confirm it with the user.\n\n'
++list "Open issues" issue list --state open
++list "Open pull requests" pr list --state open
+diff --git a/.claude/rules/agent-rules.md b/.claude/rules/agent-rules.md
+new file mode 100644
+index 0000000..8bc0b82
+--- /dev/null
++++ b/.claude/rules/agent-rules.md
+@@ -0,0 +1,16 @@
++---
++paths:
++  - "CLAUDE.md"
++  - "AGENTS.md"
++  - ".claude/rules/**"
++  - ".claude/settings.json"
++  - "docs/ai-workflow/**"
++---
++
++# Agent rules
++
++- Always-loaded rules (`CLAUDE.md`, `AGENTS.md` where the project has one, and the files in `.claude/rules/` with no `paths:`, such as `core.md`) hold nothing that ages: no dates, counts, versions or project state. Those live in the `session-summary`.
++- Where a rule for one kind of task goes is in `core.md` ("Context and tokens"); the docs are also a place for it. Two limits: what a session needs before it reads its first file stays always-loaded, since a path-scoped rule loads only once a matching file is read, written or edited; what a person needs before starting the session goes in the docs.
++- Do not repeat in a rule what a linter, a formatter or a test already enforces.
++- A change that promises to save tokens is measured before and after, as described in [`docs/ai-workflow/AGENT_TOKEN_SPEND.md`](../../docs/ai-workflow/AGENT_TOKEN_SPEND.md).
++- `core.md` and this file come from the template: change them in the template, not here, or `copier update` turns the edit into a conflict.
+diff --git a/.claude/rules/core.md b/.claude/rules/core.md
+new file mode 100644
+index 0000000..f86be13
+--- /dev/null
++++ b/.claude/rules/core.md
+@@ -0,0 +1,123 @@
++# Core rules
++
++This file comes from the project template and is identical in every project. Do not edit
++it here. Project-specific rules go in the project's `CLAUDE.md`; an exception to a rule
++below goes there too, naming the rule and the reason.
++
++## Contracts
++
++Commands differ between projects, so these rules and the `mission` plugin refer to each
++one by a fixed role name. The project's `CLAUDE.md` has a contracts table mapping each
++role to its real value: a command, a branch, a check or a path.
++
++| Role | Meaning |
++| --- | --- |
++| `check` | Static checks: lint, types, formatting |
++| `test` | The test suite |
++| `smoke` | The fastest end-to-end proof that the project runs |
++| `main-branch` | The branch pull requests merge into |
++| `gate` | The single CI check the branch ruleset requires |
++| `session-summary` | The file with the project state and the next mission |
++
++## Every test was seen failing
++
++A test that never failed proves nothing.
++
++1. **Test first:** write the test, run it, and see it fail for the expected reason;
++   implement the minimum to pass; refactor while green.
++2. **Mutation:** if a test passes from the start, break what it protects on purpose, see it
++   fail with a message that points at the problem, and undo.
++
++Record in the commit how the failure was seen (command and error). Gates (lint, CI) follow
++the same rule: prove with a probe that they reject what they should.
++
++## Never change a test just to make it pass
++
++A failing test means the code is wrong until shown otherwise; fix the code. Change a test
++only when it contradicts the requirement, and say so in the commit. Never weaken an
++assertion, copy the actual value into the expected one, skip or delete a test, raise a
++timeout or add a retry to hide a failure, or special-case the code for test inputs. If a
++test looks wrong or the task looks infeasible, stop and say so instead of working around it.
++
++## Best practices
++
++- Source before proposing: back every claim about how an external tool, library or standard
++  works, or about current practice, with a source, official documentation for the version
++  in use first. If none is in the repository or the conversation, have `mission:researcher`
++  find one first. A proposal with no such claim needs no research. Separate sourced facts
++  from your own judgment.
++- When there is more than one way, recommend the established practice and name the
++  principle behind it (YAGNI, fail fast, DRY...).
++- Custom investigation or measurement only when the expected saving clearly exceeds its
++  cost; label estimates and assumptions as such.
++- No shortcuts for convenience; a deviation needs an explicit reason in the commit, the
++  docs, or an ADR.
++- A rule that contradicts current best practice is replaced, not worked around.
++
++## Mission cycle (one mission per chat)
++
++Each chat handles one mission (one issue); state lives in the repository, not in the
++conversation. Handoff never waits for the user to ask; only the merge does.
++
++- **Start:** read the `session-summary`; list open issues and pull requests; propose the
++  highest-priority mission (blocker → security → visibility → tech debt) and confirm.
++- **Close:** run `/mission:close-mission`; the mission record goes in the pull request body.
++
++## Context and tokens
++
++- Always-loaded rules stay under 200 lines per file and hold only what cannot be inferred
++  from the repository. Rules for one part of the code go in path-scoped files; procedures
++  for one kind of task go in skills.
++- Write rules concrete enough to verify, in plain words, without IMPORTANT or MUST. A rule
++  with no exceptions becomes a test, hook or deny rule.
++- Filter output at the source (`grep`, `head`, `--jq`, failed-job logs only); read web
++  documentation by section, never the whole page. Prefer a CLI over an MCP server when
++  both exist.
++- Use a subagent only for parallel independent work, verbose output (wide searches,
++  documentation, logs), or an independent review; it does not give a better answer.
++  Decisions and diagnosis stay in the main session.
++- Keep model and effort fixed during a chat.
++
++## Wait for the result before acting
++
++Every read or decision after an action waits for the action's result, never an
++intermediate state. Ask: "does this see the result, or a state that is still changing?"
++
++- CI checks: right after a push, green checks still belong to the previous commit; query
++  by the current head SHA. A missing check is pending.
++- "Not known yet" is not "yes": pending, `UNKNOWN` or an empty answer mean wait.
++- Wait on a condition, never on a fixed time; when polling, the interval only sets the
++  pace, the condition ends the loop.
++
++## Diagnosing errors
++
++Never guess a fix: observe (full message, log), put it in context, look for the same
++pattern elsewhere, find the root cause, fix every affected place, and validate with no
++regression. Report the observed error, root cause, analysis, proposed fix with its
++reason, and prevention.
++
++## Git and pull requests
++
++- Conventional Commits; atomic commits.
++- One open pull request at a time; finished work waits in a local commit.
++- Before opening the pull request, `mission:reviewer` reviews the diff against the issue and
++  `REVIEW.md`; fix valid findings and record dismissed ones with the reason.
++- Only the user merges, with `/mission:ship-pr`; never `--admin`.
++- Never commit credentials; `.env` stays out of Git.
++
++## Engineering defaults
++
++- Do only what the task asks: no features, refactors or "improvements" beyond it, no
++  helpers or abstractions for one-time use, no configurability nobody asked for, and no
++  comments or docstrings on code you didn't change (comment only logic that isn't
++  self-evident). Why: every extra line must be reviewed and maintained, and an unrequested
++  change hides inside the requested one in the diff.
++- Handle errors only where they can occur: at system boundaries (user input, external
++  APIs, files, network). There, fail with a message that names the cause; never swallow
++  an error with an empty catch or a fallback that hides it. Why: a hidden failure
++  surfaces later, far from its cause, while the tests stay green.
++- Code (identifiers, comments, test names) and commit messages are in English; documentation
++  is in the language set by `Documentation language:` in the project's `CLAUDE.md`, English
++  when it sets none. Why: English is the one language nearly all programmers can read, so
++  the code stays open to whoever maintains it next; documentation is read by the project's
++  audience, who may read another language.
+diff --git a/.claude/settings.json b/.claude/settings.json
+new file mode 100644
+index 0000000..f918ea4
+--- /dev/null
++++ b/.claude/settings.json
+@@ -0,0 +1,46 @@
++{
++  "$schema": "https://json.schemastore.org/claude-code-settings.json",
++  "permissions": {
++    "deny": [
++      "Bash(gh pr merge *--admin*)",
++      "Bash(git push *--force*)",
++      "Bash(git push -f*)",
++      "Bash(git push * -f*)",
++      "Bash(git push * +*)",
++      "PowerShell(gh pr merge *--admin*)",
++      "PowerShell(git push *--force*)",
++      "PowerShell(git push -f*)",
++      "PowerShell(git push * -f*)",
++      "PowerShell(git push * +*)",
++      "Read(.env)",
++      "Read(.env.*)",
++      "Read(!.env.example)"
++    ]
++  },
++  "hooks": {
++    "SessionStart": [
++      {
++        "matcher": "startup|clear",
++        "hooks": [
++          {
++            "type": "command",
++            "command": "sh \"${CLAUDE_PROJECT_DIR}/.claude/hooks/session-start.sh\"",
++            "timeout": 30
++          }
++        ]
++      }
++    ]
++  },
++  "extraKnownMarketplaces": {
++    "brunoccalmeida-plugins": {
++      "source": {
++        "source": "github",
++        "repo": "brunoccalmeida/automation-template"
++      },
++      "autoUpdate": false
++    }
++  },
++  "enabledPlugins": {
++    "mission@brunoccalmeida-plugins": true
++  }
++}
+diff --git a/.claude/skills/new-project/SKILL.md b/.claude/skills/new-project/SKILL.md
+new file mode 100644
+index 0000000..34c2358
+--- /dev/null
++++ b/.claude/skills/new-project/SKILL.md
+@@ -0,0 +1,23 @@
++---
++name: new-project
++description: Applies to the project's GitHub repository what the template's files cannot, the labels, the merge settings, Dependabot alerts and security updates, and the ruleset in .github/rulesets/protect-main.json, and reads them back. Run once after the generated project is first pushed, and again whenever the ruleset file changes. Only the user triggers it, because it changes the repository's settings on GitHub.
++disable-model-invocation: true
++---
++
++The template renders `.github/rulesets/protect-main.json`, but a file in the repository changes nothing on GitHub: until this runs, the `main-branch` takes direct pushes and the `gate` is not required. Names in backticks such as `main-branch` and `gate` are **contracts**: the real value is in the contracts table of `CLAUDE.md`. A contract missing from the table: stop and ask, never guess.
++
++1. **Confirm the target.** `gh repo view --json nameWithOwner,visibility,viewerPermission,defaultBranchRef`. Stop when:
++   - there is no GitHub repository yet: push the project first;
++   - `viewerPermission` is not `ADMIN`: the settings and the ruleset need admin;
++   - `defaultBranchRef.name` is not the `main-branch`: the ruleset targets the default branch (`~DEFAULT_BRANCH`), so it would protect the wrong one.
++
++   Show the user the repository and what will change, and wait for their yes: this changes GitHub, not a file.
++2. **Apply.** From the project's root: `sh .github/scripts/apply-github-settings.sh`. It is safe to run again. A non-zero exit shows gh's error; diagnose it (core.md, "Diagnosing errors") and never apply the settings some other way to get around it.
++3. **Read back.** Each read must show the value, not only a success code:
++   - `gh label list --json name --jq '.[].name'`: `priority: P0`, `priority: P1`, `priority: P2`, `blocked` and `reviewer-miss` among them;
++   - `gh api 'repos/{owner}/{repo}' --jq '{allow_squash_merge,allow_merge_commit,allow_rebase_merge,allow_auto_merge,delete_branch_on_merge,squash_merge_commit_title,squash_merge_commit_message}'`: squash only, auto-merge on, `PR_TITLE` and `PR_BODY`;
++   - `gh api 'repos/{owner}/{repo}/automated-security-fixes' --jq .enabled`: `true` (Dependabot security updates, which need Dependabot alerts on);
++   - `gh api 'repos/{owner}/{repo}/rules/branches/<main-branch>' --jq '.[] | .type + " " + (.parameters.required_status_checks // "" | tostring)'`: the rules active on the `main-branch`, `pull_request` among them and `required_status_checks` with the `gate` as its `context` and `integration_id` 15368 (the GitHub Actions app, `gh api apps/github-actions --jq .id`).
++4. **Report** each value read back. The gate is required from now on, so the next pull request merges only with the `gate` green.
++
++The rulesets are documented for GitHub Team and Enterprise ([About rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)); on GitHub Free they were seen working on a public repository ([template issue 74](https://github.com/brunoccalmeida/automation-template/issues/74)). On a private repository on Free, a failed ruleset call in step 2 is the expected cause.
+diff --git a/.copier-answers.yml b/.copier-answers.yml
+new file mode 100644
+index 0000000..1f1a3a9
+--- /dev/null
++++ b/.copier-answers.yml
+@@ -0,0 +1,12 @@
++# Changes here will be overwritten by Copier; NEVER EDIT MANUALLY
++_commit: v1.0.1-17-g75ce241
++_src_path: .
++cmd_check: npm run check
++cmd_smoke: npm run smoke
++cmd_test: npm test
++gate: ci-passed
++main_branch: main
++pack: ts-playwright
++project_name: Shop E2E
++test_types:
++- e2e
+diff --git a/.env.example b/.env.example
+new file mode 100644
+index 0000000..ecb6de3
+--- /dev/null
++++ b/.env.example
+@@ -0,0 +1,5 @@
++# Copy to .env (ignored by Git) and fill in. Every variable is validated at
++# startup by src/config/env.ts; a variable set in the shell wins over .env.
++
++# The system under test: an http(s) URL, the base of page.goto and request
++BASE_URL=
+diff --git a/.gitattributes b/.gitattributes
+new file mode 100644
+index 0000000..ca3b2d0
+--- /dev/null
++++ b/.gitattributes
+@@ -0,0 +1,5 @@
++# Git stores text files with LF and writes LF to the working tree on every OS,
++# whatever core.autocrlf says, so formatters that require LF pass after a
++# fresh checkout on Windows too (git-scm.com/docs/gitattributes, "eol").
++# Binary files are left as they are (text=auto).
++* text=auto eol=lf
+diff --git a/.github/ISSUE_TEMPLATE/1-mission.yml b/.github/ISSUE_TEMPLATE/1-mission.yml
+new file mode 100644
+index 0000000..3072328
+--- /dev/null
++++ b/.github/ISSUE_TEMPLATE/1-mission.yml
+@@ -0,0 +1,32 @@
++# One mission per chat: a cohesive goal small enough for one pull request
++# (.claude/rules/core.md, "Mission cycle"). The priority label
++# (priority: P0/P1/P2) is set at triage, not by whoever opens the issue.
++name: Mission
++description: A cohesive piece of work with verifiable acceptance criteria.
++body:
++  - type: textarea
++    id: observed
++    attributes:
++      label: Observed
++      description: What is true today, with evidence (file, command output, CI run, link).
++    validations:
++      required: true
++  - type: textarea
++    id: why
++    attributes:
++      label: Why it matters
++      description: The cost of leaving it as is. Cite the practice or source that supports the change.
++  - type: textarea
++    id: acceptance-criteria
++    attributes:
++      label: Acceptance criteria
++      description: Checkable outcomes; each one should be verifiable by a test or a command.
++      value: |
++        - [ ]
++    validations:
++      required: true
++  - type: textarea
++    id: notes
++    attributes:
++      label: Notes
++      description: Related issues, siblings in other repositories, blockers.
+diff --git a/.github/dependabot.yml b/.github/dependabot.yml
+new file mode 100644
+index 0000000..ca461d3
+--- /dev/null
++++ b/.github/dependabot.yml
+@@ -0,0 +1,53 @@
++# Dependabot version updates. Project-owned: the template renders only the
++# core's github-actions block; a pack or the project adds its own ecosystems
++# here, because Dependabot reads this one file
++# (https://github.com/brunoccalmeida/automation-template/blob/main/docs/adr/0012-github-files-rendered-by-the-core.md).
++# Security updates are enabled by .github/scripts/apply-github-settings.sh
++# (/new-project) and ignore the cooldown, which applies to version updates only
++# (Dependabot options reference, cooldown).
++#
++# Cooldown: a compromised or broken release is usually taken down within
++# days, so version updates wait 7 days; zizmor's dependabot-cooldown audit
++# (core-checks.yml, workflow-audit) flags fewer.
++version: 2
++updates:
++  - package-ecosystem: "github-actions"
++    directory: "/"
++    schedule:
++      interval: "weekly"
++    cooldown:
++      default-days: 7
++    commit-message:
++      prefix: "ci"
++      include: "scope"
++    groups:
++      # Low risk and reviewed together: one PR for all actions
++      github-actions:
++        patterns: ["*"]
++
++  # The pack's dependencies, pinned exactly in package.json: bump the pin,
++  # never widen it. Majors match no group and get a PR of their own: a major
++  # is a human decision (release notes, peer dependencies)
++  - package-ecosystem: "npm"
++    directory: "/"
++    schedule:
++      interval: "weekly"
++    versioning-strategy: "increase"
++    cooldown:
++      default-days: 7
++    open-pull-requests-limit: 5
++    commit-message:
++      prefix: "build"
++      include: "scope"
++    groups:
++      npm-minor-patch:
++        patterns: ["*"]
++        update-types: ["minor", "patch"]
++    ignore:
++      # typescript-eslint's peer dependency rejects the next TypeScript major,
++      # so its PR would fail `npm ci` (ERESOLVE). A Dependabot ignore is
++      # silent: scripts/check-dependency-ignores.ts fails `npm run check` once
++      # typescript-eslint accepts that major; then delete this entry in a PR
++      # of its own (see the script for the steps)
++      - dependency-name: "typescript"
++        update-types: ["version-update:semver-major"]
+diff --git a/.github/pull_request_template.md b/.github/pull_request_template.md
+new file mode 100644
+index 0000000..b66398f
+--- /dev/null
++++ b/.github/pull_request_template.md
+@@ -0,0 +1,28 @@
++Closes #
++
++<!-- The body is the mission record: the squash writes it to the main branch
++     (mission plugin, close-mission). -->
++
++## Decisions
++
++<!-- What was decided and why, with the alternatives dismissed. -->
++
++## Sources
++
++<!-- Official documentation first, with links; mark what is judgment. -->
++
++## How the RED was seen
++
++<!-- The failing test and its failure message before the fix, or the mutation
++     that made the test fail. A test never seen failing proves nothing. -->
++
++## Reviewer findings
++
++<!-- Each list says "none" when empty. Each self-check catch and each fixed
++     finding ends with "class: <class>; action: <guard | issue | none: why>"
++     (mission plugin, close-mission). -->
++
++- **Self-check:** none
++- **Fixed:** none
++- **False positives:** none
++- **False negatives:** none
+diff --git a/.github/rulesets/protect-main.json b/.github/rulesets/protect-main.json
+new file mode 100644
+index 0000000..1365114
+--- /dev/null
++++ b/.github/rulesets/protect-main.json
+@@ -0,0 +1,40 @@
++{
++  "name": "Protect main",
++  "target": "branch",
++  "enforcement": "active",
++  "bypass_actors": [],
++  "conditions": {
++    "ref_name": {
++      "include": ["~DEFAULT_BRANCH"],
++      "exclude": []
++    }
++  },
++  "rules": [
++    { "type": "deletion" },
++    { "type": "non_fast_forward" },
++    { "type": "required_linear_history" },
++    {
++      "type": "pull_request",
++      "parameters": {
++        "allowed_merge_methods": ["squash"],
++        "dismiss_stale_reviews_on_push": false,
++        "require_code_owner_review": false,
++        "require_extra_approval_for_unattributed_changes": true,
++        "require_last_push_approval": false,
++        "required_approving_review_count": 0,
++        "required_review_thread_resolution": false,
++        "required_reviewers": []
++      }
++    },
++    {
++      "type": "required_status_checks",
++      "parameters": {
++        "do_not_enforce_on_create": false,
++        "strict_required_status_checks_policy": true,
++        "required_status_checks": [
++          { "context": "ci-passed", "integration_id": 15368 }
++        ]
++      }
++    }
++  ]
++}
+diff --git a/.github/scripts/apply-github-settings.sh b/.github/scripts/apply-github-settings.sh
+new file mode 100644
+index 0000000..35c84b2
+--- /dev/null
++++ b/.github/scripts/apply-github-settings.sh
+@@ -0,0 +1,76 @@
++#!/bin/sh
++# Applies to the project's GitHub repository what files cannot
++# (https://github.com/brunoccalmeida/automation-template/issues/74): the
++# labels the mission cycle uses, the merge settings, Dependabot alerts and
++# security updates, and the ruleset in
++# .github/rulesets/protect-main.json. Run it from the project's root; gh fills
++# {owner}/{repo} from the clone's remote or GH_REPO (gh api manual). It is
++# safe to run again: labels are created or updated (--force), and the ruleset
++# is replaced (PUT) when one with its name exists, created (POST) otherwise.
++#
++# Needs admin access to the repository. Stops at the first failed call and
++# shows gh's error, so a setting never stays unapplied in silence. POSIX sh
++# and gh only: the core names no stack.
++
++set -u
++
++RULESET=.github/rulesets/protect-main.json
++
++fail() {
++  echo "apply-github-settings: $*" >&2
++  exit 1
++}
++
++# step <what> <command...>: run the command, or stop naming what failed
++step() {
++  what=$1
++  shift
++  "$@" || fail "could not apply the $what: \`$*\` failed"
++}
++
++[ -f "$RULESET" ] || fail "$RULESET not found; run from the project's root"
++# The ruleset's own name, the only "name" at the top level of the file
++name=$(sed -n 's/^  "name": "\(.*\)",$/\1/p' "$RULESET")
++[ -n "$name" ] || fail "no top-level \"name\" in $RULESET"
++
++label() {
++  step "label $1" gh label create "$1" --color "$2" --description "$3" --force
++}
++label "priority: P0" B60205 "Blocking: CI red or tests untrustworthy"
++label "priority: P1" D93F0B "Security or visibility"
++label "priority: P2" FBCA04 "Technical debt"
++label "blocked" B60205 "Waiting on an external dependency"
++label "reviewer-miss" B60205 "Fixes a defect mission:reviewer let through; links the mission that shipped it"
++
++# squash_merge_commit_title is required with squash_merge_commit_message
++# (REST, "Update a repository")
++step "merge settings" gh api -X PATCH 'repos/{owner}/{repo}' --silent \
++  -F allow_squash_merge=true -F allow_merge_commit=false -F allow_rebase_merge=false \
++  -F allow_auto_merge=true -F delete_branch_on_merge=true \
++  -f squash_merge_commit_title=PR_TITLE -f squash_merge_commit_message=PR_BODY
++
++# Dependabot security updates are available only where Dependabot alerts are
++# on, so alerts come first
++# (https://github.com/brunoccalmeida/automation-template/issues/98). Both PUTs
++# document only 204, so each setting is read back: GET vulnerability-alerts is
++# 404 when off; GET automated-security-fixes is documented as 404 when off,
++# but was seen answering 200 with "enabled": false, so its value is checked too
++step "Dependabot alerts" gh api -X PUT 'repos/{owner}/{repo}/vulnerability-alerts' --silent
++step "Dependabot security updates" gh api -X PUT 'repos/{owner}/{repo}/automated-security-fixes' --silent
++gh api 'repos/{owner}/{repo}/vulnerability-alerts' --silent ||
++  fail "Dependabot alerts are still off after enabling them"
++updates=$(gh api 'repos/{owner}/{repo}/automated-security-fixes' --jq .enabled) ||
++  fail "could not read back Dependabot security updates"
++[ "$updates" = true ] || fail "Dependabot security updates are still off after enabling them (enabled: $updates)"
++
++# includes_parents=false: an organization ruleset with the same name is not
++# this repository's to replace
++ids=$(gh api 'repos/{owner}/{repo}/rulesets?includes_parents=false' --paginate \
++  --jq ".[] | select(.name == \"$name\") | .id") || fail "could not list the rulesets"
++case "$ids" in
++"") step "ruleset \"$name\"" gh api -X POST 'repos/{owner}/{repo}/rulesets' --input "$RULESET" --silent ;;
++*[!0-9]*) fail "more than one ruleset is named \"$name\" (ids: $(echo "$ids" | tr '\n' ' ')); delete the extra ones, then run again" ;;
++*) step "ruleset \"$name\"" gh api -X PUT "repos/{owner}/{repo}/rulesets/$ids" --input "$RULESET" --silent ;;
++esac
++
++echo "Applied the labels, the merge settings, Dependabot alerts and security updates, and the ruleset \"$name\"."
+diff --git a/.github/scripts/check-text-encoding.sh b/.github/scripts/check-text-encoding.sh
+new file mode 100644
+index 0000000..122c63b
+--- /dev/null
++++ b/.github/scripts/check-text-encoding.sh
+@@ -0,0 +1,60 @@
++#!/bin/sh
++# Fail if a file tracked by Git is text that is not UTF-8
++# (https://github.com/brunoccalmeida/automation-template/issues/71). Run from
++# the repository root; exit 1 lists every bad file.
++#
++# Windows PowerShell 5.1 writes UTF-16 with a byte order mark (Out-File, >),
++# which holds NUL bytes, so Git stores the file as binary: a UTF-16
++# .gitignore matched nothing in uat-automation-framework
++# (https://github.com/brunoccalmeida/uat-automation-framework/issues/26), with no
++# error anywhere. Git's own classification (git ls-files --eol: "-text" in
++# the index means NUL in the content) splits the two checks:
++#   - a file Git sees as text must decode as UTF-8 (iconv);
++#   - a file Git sees as binary must not open with a UTF-16 byte order mark.
++# Known gap: UTF-16 without a byte order mark passes as binary; telling it
++# from a real binary file would take guessing.
++#
++# POSIX sh, git, iconv and od only: the core names no stack
++# (https://github.com/brunoccalmeida/automation-template/blob/main/docs/adr/0003-stack-agnostic-core-defines-contracts.md), and
++# Git Bash on Windows has all of them.
++
++for tool in git iconv od; do
++  command -v "$tool" > /dev/null || { echo "check-text-encoding: $tool not found on PATH" >&2; exit 2; }
++done
++
++# core.quotePath=false prints non-ASCII paths as they are; a path Git still
++# quotes (a tab, a newline, a backslash, a double quote) is reported as not
++# found below instead of being checked under the wrong name
++listing=$(git -c core.quotePath=false ls-files --eol) || {
++  echo "check-text-encoding: git ls-files failed; run it from the root of a git repository" >&2
++  exit 2
++}
++
++status=0
++report() {
++  echo "$1: $2; save it as UTF-8" >&2
++  status=1
++}
++
++# A here-document, not a pipe: the loop runs in this shell, so status survives
++while IFS= read -r line; do
++  [ -n "$line" ] || continue
++  index=${line%% *}
++  path=${line#*	}
++  if [ -d "$path" ]; then
++    continue # a submodule: its files are checked in its own repository
++  elif [ ! -e "$path" ]; then
++    report "$path" "not found in the working tree (a path Git quotes, or a deleted file still staged)"
++  elif [ "$index" = "i/-text" ]; then
++    bom=$(od -An -tx1 -N2 "$path" | tr -d ' \n')
++    case $bom in
++      fffe | feff) report "$path" "UTF-16 (byte order mark $bom), which Git stores as binary" ;;
++    esac
++  elif ! iconv -f UTF-8 -t UTF-8 "$path" > /dev/null 2>&1; then
++    report "$path" "not UTF-8"
++  fi
++done << EOF
++$listing
++EOF
++
++exit $status
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+new file mode 100644
+index 0000000..4415255
+--- /dev/null
++++ b/.github/workflows/ci.yml
+@@ -0,0 +1,162 @@
++name: CI
++
++# Project-owned: rendered once by the template, then the project adds its own
++# jobs here and to the needs of the gate
++# (https://github.com/brunoccalmeida/automation-template/blob/main/docs/adr/0012-github-files-rendered-by-the-core.md).
++# The core's checks come from core-checks.yml, which the template updates
++# (https://github.com/brunoccalmeida/automation-template/blob/main/docs/adr/0011-ci-enforcement-as-a-reusable-core-workflow.md).
++on:
++  pull_request:
++  push:
++    branches: [main]
++
++# Least privilege: the jobs only read the repository
++permissions:
++  contents: read
++
++# A new push to a PR supersedes the run of the previous commit; runs on the
++# main branch are never cancelled
++concurrency:
++  group: ${{ github.workflow }}-${{ github.ref }}
++  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
++
++jobs:
++  # The core's enforcement (UTF-8 text, secret scan, workflow audit). A
++  # called workflow's job succeeds only when all of its jobs do. $/: this
++  # repository at the running commit, with no checkout (GitHub Docs,
++  # "Workflow syntax", uses); zizmor flags "./" (self-repository)
++  core-checks:
++    uses: $/.github/workflows/core-checks.yml
++    permissions:
++      contents: read
++
++  # Contract `check`: type check, lint and format check
++  check:
++    runs-on: ubuntu-latest
++    timeout-minutes: 10
++
++    steps:
++      - name: Checkout code
++        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++
++      # The same Node as local development: one source (.node-version)
++      - name: Set up Node
++        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
++        with:
++          node-version-file: .node-version
++          cache: npm
++
++      # ci, not install: fails if package-lock.json and package.json disagree
++      - name: Install dependencies
++        run: npm ci
++
++      - name: Type check, lint and format check
++        run: npm run check
++
++  # Contract `test`: the whole suite, smoke included, against BASE_URL. Set
++  # the BASE_URL variable in the repository settings (Actions variables, not
++  # secrets: a URL is not a secret); without it the suite stops at startup
++  # naming the variable (src/config/env.ts)
++  test:
++    runs-on: ubuntu-latest
++    timeout-minutes: 15
++
++    steps:
++      - name: Checkout code
++        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++
++      - name: Set up Node
++        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
++        with:
++          node-version-file: .node-version
++          cache: npm
++
++      - name: Install dependencies
++        run: npm ci
++
++      # The browser and its system libraries, Chromium only (playwright.dev,
++      # "Continuous Integration" and "Browsers"); the version comes from the
++      # installed @playwright/test, so it never drifts from the lockfile
++      - name: Install Chromium
++        run: npx playwright install --with-deps chromium
++
++      - name: Run the tests
++        run: npm test
++        env:
++          BASE_URL: ${{ vars.BASE_URL }}
++
++      # The HTML report of the run (playwright.config.ts writes it in CI),
++      # kept as an artifact of the run instead of a GitHub Pages site: a Pages
++      # site is public even from a private repository, and a trace stores
++      # request bodies, credentials included. Even when tests fail: a failing
++      # run is the report most worth reading
++      - name: Upload the HTML report
++        if: ${{ !cancelled() }}
++        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
++        with:
++          name: playwright-report
++          path: playwright-report
++          retention-days: 14
++
++  # OSV-Scanner checks package-lock.json against the OSV database, which
++  # includes the GitHub Advisory Database (osv.dev, "Data sources"). Dependabot
++  # alerts watch the main branch but block nothing; this job blocks a PR that
++  # adds or keeps a known vulnerability. Policy and time-boxed exceptions:
++  # osv-scanner.toml. The official reusable workflow; the reporter step fails
++  # the job, not the scanner's exit code. No SARIF upload: on a PR from a
++  # fork the read-only token would fail it. The called job still declares
++  # security-events: write, and a called workflow cannot get more than the
++  # caller grants. A job that calls a workflow takes no timeout-minutes
++  audit:
++    permissions:
++      actions: read
++      contents: read
++      security-events: write
++    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
++    with:
++      upload-sarif: false
++      scan-args: |-
++        --lockfile=package-lock.json
++
++  # The single required check of the ruleset (contract `gate`,
++  # .github/rulesets/protect-main.json). Requiring each job by name would
++  # mean editing the ruleset whenever a job is added or renamed; this job's
++  # name never changes. always(): a required check that is skipped counts as
++  # passed, so the gate must run, and fail, when a dependency fails or is
++  # cancelled (GitHub Docs, "Troubleshooting required status checks").
++  ci-passed:
++    runs-on: ubuntu-latest
++    timeout-minutes: 5
++    needs: [core-checks, check, test, audit]
++    if: ${{ always() }}
++
++    steps:
++      - name: Checkout code
++        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++
++      # A job missing from "needs" would not gate the merge. Compare the
++      # jobs this gate waited for with every other job of this workflow.
++      - name: Require the gate to need every job
++        env:
++          NEEDS: ${{ toJSON(needs) }}
++        run: |
++          expected=$(yq -o=json '.jobs | keys | map(select(. != "ci-passed")) | sort' .github/workflows/ci.yml | jq -c .)
++          actual=$(jq -c 'keys | sort' <<< "$NEEDS")
++          echo "workflow jobs: $expected"
++          echo "gate needs:    $actual"
++          test "$expected" = "$actual"
++
++      # Allowlist: only an explicit "success" passes; failure, cancelled and
++      # skipped all fail, because a skipped job tested nothing.
++      - name: Require every job to succeed
++        env:
++          NEEDS: ${{ toJSON(needs) }}
++        run: |
++          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
++          jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$NEEDS" > /dev/null
+diff --git a/.github/workflows/core-checks.yml b/.github/workflows/core-checks.yml
+new file mode 100644
+index 0000000..cc55445
+--- /dev/null
++++ b/.github/workflows/core-checks.yml
+@@ -0,0 +1,106 @@
++name: Core checks
++
++# The enforcement every project gets from the core
++# (https://github.com/brunoccalmeida/automation-template/issues/71), as a reusable
++# workflow: the project's CI calls it as one job in the needs of its gate,
++# so a failure here fails the single check the ruleset requires. It is
++# template-owned and updated by copier update; the calling workflow belongs
++# to the project, which adds its own jobs there. The jobs name no stack
++# (https://github.com/brunoccalmeida/automation-template/blob/main/docs/adr/0003-stack-agnostic-core-defines-contracts.md).
++# No concurrency here: when called, github.workflow is the
++# caller's name, so a group here could cancel the caller itself.
++on:
++  workflow_call:
++
++permissions:
++  contents: read
++
++jobs:
++  # Every tracked text file is UTF-8: a UTF-16 file (Windows PowerShell 5.1
++  # Out-File) is stored by Git as binary and silently ignored by the tool
++  # that reads it (https://github.com/brunoccalmeida/uat-automation-framework/issues/26).
++  # The script's header lists what it checks.
++  text-encoding:
++    runs-on: ubuntu-latest
++    timeout-minutes: 5
++
++    steps:
++      - name: Checkout code
++        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++
++      - name: Check that text files are UTF-8
++        run: sh .github/scripts/check-text-encoding.sh
++
++  # Secret scanning with gitleaks over the history of the tested commit (on a
++  # PR, the merge commit: what the main branch would become). A key pushed to
++  # a public repository is leaked even if a later commit deletes it, so every
++  # commit is scanned, not only the last diff. The binary, not gitleaks-action:
++  # the action needs a licence key for repositories of an organization
++  # (gitleaks-action README), and the scanner is MIT and needs none. The
++  # release is pinned by version and SHA-256 (from the release's checksums
++  # file); Dependabot does not track it, so bump both by hand.
++  #
++  # Triage a false positive with a `gitleaks:allow` comment on the line. A
++  # fingerprint in .gitleaksignore embeds the commit SHA, so use it only for
++  # a commit already on the main branch: a squash merge gives a PR's commits
++  # new SHAs. A real secret is rotated first, then removed. --redact keeps a
++  # found secret out of the run's log.
++  secret-scan:
++    runs-on: ubuntu-latest
++    timeout-minutes: 5
++
++    steps:
++      # fetch-depth 0: the default shallow clone holds one commit, so a
++      # secret added and deleted within a PR would go unseen
++      - name: Checkout code
++        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          fetch-depth: 0
++          persist-credentials: false
++
++      - name: Install gitleaks
++        env:
++          GITLEAKS_VERSION: 8.30.1
++          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
++        run: |
++          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tar.gz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
++          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check --strict
++          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
++
++      # --log-opts=HEAD: without it gitleaks runs `git log --all`, and with
++      # fetch-depth 0 a secret on any other branch would fail every PR. This
++      # check judges what the main branch would contain. Exits 1 on any leak.
++      - name: Scan the git history for secrets
++        run: '"$RUNNER_TEMP/gitleaks" git --log-opts=HEAD --redact --verbose .'
++
++  # Security audit of the workflows, composite actions and dependabot.yml with
++  # zizmor (docs.zizmor.sh; run it locally on ".", the same scope): template
++  # injection, excessive permissions, persisted credentials, Dependabot
++  # cooldown and, since zizmor 1.20, any action not pinned by full commit SHA,
++  # first-party actions included (audit unpinned-uses, default policy
++  # "*": hash-pin), so no pinning test of our own is needed. Regular persona
++  # (the default); ignore a finding only inline, with a reason:
++  # `# zizmor: ignore[rule]`.
++  workflow-audit:
++    runs-on: ubuntu-latest
++    timeout-minutes: 5
++
++    steps:
++      - name: Checkout code
++        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++
++      # advanced-security: false prints the findings and fails the job; true
++      # would upload SARIF to code scanning and always pass, which the gate
++      # could not see. version is pinned (default: latest) so a new zizmor
++      # release cannot fail a PR that changed nothing; Dependabot bumps the
++      # action, not this input, so bump it by hand.
++      - name: Audit the workflows
++        uses: zizmorcore/zizmor-action@45d7276c9ca790aabd705e31ca99c6185c3e76dd # v0.8.1
++        with:
++          advanced-security: false
++          annotations: true
++          version: 1.32.0
+diff --git a/.gitignore b/.gitignore
+new file mode 100644
+index 0000000..af92f05
+--- /dev/null
++++ b/.gitignore
+@@ -0,0 +1,10 @@
++# Dependencies
++node_modules/
++
++# Local configuration (may hold credentials); .env.example is committed
++.env
++
++# Playwright output
++test-results/
++playwright-report/
++blob-report/
+diff --git a/.node-version b/.node-version
+new file mode 100644
+index 0000000..a2e8115
+--- /dev/null
++++ b/.node-version
+@@ -0,0 +1 @@
++26.13.1
+diff --git a/.prettierignore b/.prettierignore
+new file mode 100644
+index 0000000..51e06b0
+--- /dev/null
++++ b/.prettierignore
+@@ -0,0 +1,10 @@
++package-lock.json
++
++# Rendered by the template's core: left as the template wrote them, so that
++# copier update applies its changes without conflicts
++.claude/
++.github/
++docs/
++.copier-answers.yml
++CLAUDE.md
++README.md
+diff --git a/.prettierrc.json b/.prettierrc.json
+new file mode 100644
+index 0000000..ebb4af5
+--- /dev/null
++++ b/.prettierrc.json
+@@ -0,0 +1,5 @@
++{
++  "singleQuote": true,
++  "printWidth": 100,
++  "trailingComma": "all"
++}
+diff --git a/CLAUDE.md b/CLAUDE.md
+new file mode 100644
+index 0000000..6330deb
+--- /dev/null
++++ b/CLAUDE.md
+@@ -0,0 +1,30 @@
++# Shop E2E - Project rules
++
++Rules for this repository only. The ones that apply to every project are in [`.claude/rules/core.md`](.claude/rules/core.md), which comes from the template and is not edited here. Rules for one part of the code go in a path-scoped file in [`.claude/rules/`](.claude/rules/); why the always-loaded rules stay short is in [`docs/ai-workflow/`](docs/ai-workflow/README.md).
++
++## Contracts
++
++Values that the core and the `mission` plugin use in this repository. Replace each "Not set" with the real command or value before the first mission.
++
++| Contract | Value |
++| --- | --- |
++| `check` | `npm run check` |
++| `test` | `npm test` |
++| `smoke` | `npm run smoke` |
++| `main-branch` | `main` |
++| `gate` | `ci-passed` |
++| `session-summary` | `docs/PROJECT_SESSION_SUMMARY.md` |
++
++## Language
++
++Documentation language: English
++
++Change it when the documentation's readers read another language; code and commit messages stay in English (`core.md`, "Engineering defaults").
++
++## Business rules
++
++The rules of the system under test are in [`docs/BUSINESS.md`](docs/BUSINESS.md). Read it before planning a mission that touches the behavior it describes; `mission:reviewer` checks changes against it.
++
++## Exceptions to the core
++
++None. An exception names the rule of `core.md` it sets aside and the reason.
+diff --git a/README.md b/README.md
+new file mode 100644
+index 0000000..de92cdc
+--- /dev/null
++++ b/README.md
+@@ -0,0 +1,22 @@
++# Shop E2E
++
++## Getting started
++
++Node is the version in [`.node-version`](.node-version).
++
++```sh
++npm ci
++npx playwright install chromium
++cp .env.example .env    # then set BASE_URL to the system under test
++npm run smoke
++```
++
++| Command | What it runs |
++| --- | --- |
++| `npm run check` | Type check, lint, format check and the Dependabot ignore sentinel (`scripts/check-dependency-ignores.ts`) |
++| `npm test` | The whole suite |
++| `npm run smoke` | Only the tests tagged `@smoke` |
++
++In CI, set `BASE_URL` as an Actions variable of the repository. The `audit` job fails on a known vulnerability in `package-lock.json` (exceptions and their policy: [`osv-scanner.toml`](osv-scanner.toml)), and each run keeps its HTML report as the `playwright-report` artifact.
++
++A command run by a Claude Code tool gets the `dot` reporter (one character per test, failures in full); a terminal gets `list`.
+diff --git a/docs/BUSINESS.md b/docs/BUSINESS.md
+new file mode 100644
+index 0000000..cb59b10
+--- /dev/null
++++ b/docs/BUSINESS.md
+@@ -0,0 +1,20 @@
++# Business rules
++
++The rules of the system under test that a test must respect, written by this project; `copier update` never changes this file. The main session reads it when it plans a mission, and `mission:reviewer` reads it when a change touches the behavior it describes. `CLAUDE.md` names it by path, not with an `@` import, so it costs no context in a mission that does not need it.
++
++Write each rule as one sentence followed by concrete examples, edge cases included, the shape of Gherkin's `Rule` keyword ("one business rule that should be implemented", [Gherkin reference](https://cucumber.io/docs/gherkin/reference/#rule)). Use the same words as the people who own the system, and define them in the glossary ([Ubiquitous Language](https://martinfowler.com/bliki/UbiquitousLanguage.html)).
++
++## Glossary
++
++- **Customer:** a person with an account in the shop, who logs in with a username and a password.
++- **Locked account:** an account that no password logs in to until support unlocks it.
++
++## Rules
++
++> **A customer account is locked after 3 consecutive failed logins.**
++> - 2 wrong passwords, then the right one: the customer logs in, and the count starts again.
++> - A 3rd wrong password in a row: the login page shows "Your account is locked. Contact support.", not the wrong-password error.
++> - Once locked, the right password shows the same message and does not log in.
++
++> **A failed login does not tell whether the username exists.**
++> - A wrong password and an unknown username show the same error: "Invalid username or password."
+diff --git a/docs/FLAKY_TESTS.md b/docs/FLAKY_TESTS.md
+new file mode 100644
+index 0000000..1332abb
+--- /dev/null
++++ b/docs/FLAKY_TESTS.md
+@@ -0,0 +1,84 @@
++# Flaky test policy
++
++A test is flaky when it both passes and fails on the same code. A flaky test is not a nuisance to route around. Once a red build can mean "probably nothing", people stop reading red builds, and real failures go unnoticed along with the false ones: "a failure in the healthy deterministic tests will get ignored too" ([Fowler](https://martinfowler.com/articles/nonDeterminism.html)).
++
++**In short:** no test stays flaky. Every flake is recorded in an issue, its cause is observed, and the fix is proved in its own mission. A retry never turns a failing run green. Quarantine is the last resort, and it has a deadline.
++
++This file comes from the template and holds the policy for every stack. How the test runner meets section 3, and what evidence a failure leaves (section 2), belong to the stack and are documented next to its configuration.
++
++## 1. Record it
++
++A red test is a real failure until shown otherwise. To call it flaky, see it pass on the **same commit**: a retry inside the run, or a CI re-run of the same commit.
++
++Then it depends on which test flaked:
++
++- **A test the pull request adds or changes:** the flake is a defect of that pull request. Fix it there; it does not merge flaky.
++- **Any other test:** open an issue **before** re-running, titled `test: flaky <what failed>`, and handle it in its own mission.
++
++The issue holds:
++
++- the test ID and the complete error of each failed attempt, not only its last line;
++- the run URL and the commit SHA;
++- the observed rate (failures / runs of that job);
++- the evidence from section 2, copied into the issue, because CI artifacts expire;
++- each hypothesis, labelled as a hypothesis until it is observed.
++
++A manual re-run is allowed for two reasons: to confirm the flake, and to unblock unrelated work once the issue exists. It is never a way to make the failure go away unrecorded.
++
++## 2. Instrument first
++
++Do not guess at a cause the evidence cannot show. Each failure leaves evidence (the error, and screenshots, traces or logs, depending on the stack); know where it is before the next failure needs it.
++
++If that evidence cannot tell the hypotheses apart, add the evidence first, test-first, and let the next failure answer. That includes failure messages: one message for two different causes is a bug in the instrumentation.
++
++Waiting for the next failure is not passive. Work through the candidate causes, most likely first:
++
++1. **Rule out** each one that the evidence you already have contradicts.
++2. **Reproduce** under the failing conditions (same layer, parallelism and environment), keeping each run's full output, and state the odds of the green runs (section 4).
++3. **Inject** each remaining cause (block or slow a dependency, load the machine) to learn the signature it leaves in the evidence. An injection proves a cause is *sufficient*, never that it *happened*: its value is checking that the evidence tells the causes apart.
++
++## 3. A retry never passes a build
++
++Whatever the stack, a test that needed more than one attempt to pass fails the run. Each stack meets this in one of two ways:
++
++- **No automatic retries:** no retry plugin, runner option or CI retry step. A flake shows as a red run, and a re-run of the same commit confirms it.
++- **Retries that only diagnose:** allowed only when the runner reports a pass on retry as its own outcome (for example, "flaky") **and** the run is configured to fail on that outcome. The retry then proves, within the run, that the failure and the pass came from the same commit, and keeps the evidence of each attempt.
++
++What is forbidden is a retry the merge gate cannot see: the gate reads only pass or fail, so nobody opens a report to learn that a pass needed two attempts. The stack enforces its choice with a check that was seen failing, as every gate is (`.claude/rules/core.md`).
++
++Not retries, and therefore fine:
++
++- **A wait on a condition:** it polls for a state and does not repeat the action under test. A fixed wait (sleep) is not a condition.
++- **Polling a read**, such as a query until a resource appears. Wrapping the **action under test** in a polling helper is a retry in disguise: it repeats the action until it works and hides why it did not.
++
++## 4. Fix the cause and prove it
++
++The issue closes with a root cause that was **observed**, not inferred, and one of two outcomes:
++
++- **Fix.** The application, the test or its support code is corrected, and a test that pins the cause deterministically was seen failing. Repeating until the race shows up is not that test: force the condition instead (delay a response, order the events).
++- **Delete or rewrite.** If other tests cover the behaviour, remove the test, or rewrite it at a lower level, closer to the code it checks. Name the test that covers it.
++
++Repeated green runs are supporting evidence only, and the record must state their odds. With a failure rate `p`, `n` green runs happen by chance with probability `(1 - p)^n`:
++
++| Failure rate | Green runs | Chance of all green with the bug still there |
++| --- | --- | --- |
++| 1 in 9 | 10 | 31% |
++| 1 in 9 | 26 | under 5% |
++
++## 5. Quarantine: the last resort
++
++Quarantine protects the healthy tests' signal, but a quarantined test detects nothing, and it can hide a real race ([Fowler](https://martinfowler.com/articles/nonDeterminism.html)). A flake that fails rarely stays in the suite: its next failure is the data the investigation needs.
++
++**Criteria, all required:**
++
++- the issue exists and holds the evidence collected so far;
++- the flake keeps blocking unrelated work, despite the investigation;
++- the issue names the behaviour that loses coverage while the test is out.
++
++**Limits** (*judgment call*; Fowler recommends a numeric or time limit, with 8 tests and one week as his examples): at most **3 tests** at once and **14 days** per test, with the issue at `priority: P1` and its deadline written in it. Reaching a limit makes clearing the quarantine the next mission.
++
++**How:** tag the test `@quarantine` (or the runner's equivalent) and exclude the tag from the CI runs. Never use the expected-failure marker, which is reserved for known application defects ([KNOWN_ISSUES.md](KNOWN_ISSUES.md)), nor a skip, which leaves no trace in the issue. A quarantined test stops producing evidence, so the issue says how to run it on demand until the fix.
++
++## Sources
++
++- Martin Fowler, [Eradicating Non-Determinism in Tests](https://martinfowler.com/articles/nonDeterminism.html): why flaky tests ruin a suite ("you end up shrugging your shoulders when these tests go red"), quarantine and its limits ("only allow 8 tests in quarantine", "no longer than a week").
+diff --git a/docs/KNOWN_ISSUES.md b/docs/KNOWN_ISSUES.md
+new file mode 100644
+index 0000000..81cfa44
+--- /dev/null
++++ b/docs/KNOWN_ISSUES.md
+@@ -0,0 +1,21 @@
++# Known issues
++
++Defects in the application under test that this test suite found and that are still open.
++
++**How they are tracked:** each entry has a test that asserts the **correct** behaviour, marked with the runner's expected-failure mechanism in its strict form, where an unexpected pass fails the run, and linked to its entry here. A non-strict marker would let the fix go unnoticed. While the defect exists, the test fails as expected and the run stays green. Once the defect is fixed, the test starts passing, the run fails, and that signals that the marker must be removed. The suite keeps documenting the defect and detects its fix, instead of hiding it behind a skipped test.
++
++**Before marking a test:** confirm that it fails for the reason of the defect, not for another one. An expected failure accepts any failure, so a test broken for a different reason would pass unnoticed.
++
++Entries are numbered in the order they were found and never renumbered. A fixed entry is deleted together with its marker, and the pull request that does it names the entry.
++
++No known issues yet. Each entry follows this shape:
++
++```markdown
++## KI-1: short description of the defect
++
++- **Where:** the part of the application where it shows
++- **Expected:** the correct behaviour, with its source (specification, documentation, consistency with a similar case)
++- **Actual:** what happens, with the exact status, message or value
++- **Impact:** who is affected and how
++- **Test:** the test that asserts the correct behaviour, as a link
++```
+diff --git a/docs/PROJECT_SESSION_SUMMARY.md b/docs/PROJECT_SESSION_SUMMARY.md
+new file mode 100644
+index 0000000..ccc39aa
+--- /dev/null
++++ b/docs/PROJECT_SESSION_SUMMARY.md
+@@ -0,0 +1,21 @@
++# Session summary
++
++State of Shop E2E between chats, read at the start of each mission (`.claude/rules/core.md`, mission cycle). It keeps only the **state** and the **next mission**: each mission's record (decisions, sources, how the failure was seen, review findings) goes in its pull request body, and lasting decisions go to [`docs/adr/`](adr/README.md). A cell that starts to tell a story belongs in one of those places, not here.
++
++## Current state
++
++| Item | State |
++| --- | --- |
++| Current mission | None yet |
++| Next mission | Once the repository is on GitHub, `/new-project` (labels, merge settings, Dependabot alerts and security updates, and the ruleset; until then the `gate` is not required), then the first mission of the plan below |
++| Open pull requests | None |
++| Gates | The `gate` check and what it aggregates |
++| Pitfalls | Traps that cost a mission time and that the next chat would hit again |
++
++## Mission plan
++
++| # | Issue | Mission | Deliverable |
++| --- | --- | --- | --- |
++| 1 | #N | Name | What exists when it is done |
++
++Principle: each piece comes in with the mission that uses it (YAGNI).
+diff --git a/docs/adr/README.md b/docs/adr/README.md
+new file mode 100644
+index 0000000..22fbc09
+--- /dev/null
++++ b/docs/adr/README.md
+@@ -0,0 +1,8 @@
++# Architecture Decision Records
++
++Each file records one decision that is expensive to reverse: the context, the decision and its consequences, in the format proposed by Michael Nygard ([Documenting Architecture Decisions](https://cognitect.com/blog/2011/11/15/documenting-architecture-decisions)). A new record starts as a copy of [template.md](template.md), named `NNNN-the-decision.md` with the next number.
++
++An accepted record is never rewritten. A decision that changes gets a new record that supersedes the old one, so the history of *why* survives.
++
++| ADR | Decision | Status |
++| --- | --- | --- |
+diff --git a/docs/adr/template.md b/docs/adr/template.md
+new file mode 100644
+index 0000000..e9f0b61
+--- /dev/null
++++ b/docs/adr/template.md
+@@ -0,0 +1,20 @@
++# N. Title of the decision
++
++- **Status:** Proposed | Accepted | Superseded by [ADR N](NNNN-title.md)
++- **Date:** YYYY-MM-DD
++
++## Context
++
++The forces at play: the problem, the constraints, and the facts the decision rests on. Each fact about how a tool or standard works cites its source, official documentation for the version in use first. Label your own judgment as such.
++
++## Decision
++
++What was decided, in full sentences, in the active voice: "We will ...".
++
++## Alternatives
++
++Each option considered and why it lost.
++
++## Consequences
++
++What becomes easier and what becomes harder, including the follow-up work the decision creates and the fact that would make it worth revisiting.
+diff --git a/docs/ai-workflow/AGENT_TOKEN_SPEND.md b/docs/ai-workflow/AGENT_TOKEN_SPEND.md
+new file mode 100644
+index 0000000..f00fdff
+--- /dev/null
++++ b/docs/ai-workflow/AGENT_TOKEN_SPEND.md
+@@ -0,0 +1,44 @@
++# Agent token spend
++
++Why the rules in [`.claude/rules/core.md`](../../.claude/rules/core.md) ("Context and tokens") are what they are, with sources. This file is read on demand; the rules themselves stay short.
++
++## Mental model
++
++Each turn sends the **whole** context to the model again: system prompt, project rules, history and every tool result. Prompt caching makes rereading what did not change cheaper, but does not remove it. So the cost grows with three things:
++
++1. **Always-loaded context** (`CLAUDE.md`, the rules without `paths:` and their `@imports`): paid in every request of every chat.
++2. **Conversation length**: everything that comes in (logs, files read, command output) is reread in every following turn.
++3. **Extra requests**: subagents, compaction, scheduled tasks.
++
++A long context also **worsens the answer**: a rule lost in a large file is followed less consistently. Saving and quality point the same way.
++
++## Practices and why
++
++| Practice | Why | Source |
++| --- | --- | --- |
++| Each always-loaded file under 200 lines, holding only what applies to every chat | "Longer files consume more context and reduce adherence"; each `CLAUDE.md`, rules file and import counts as a separate file | [memory][mem] |
++| `@import` does not save context | "Imported files are expanded and loaded into context alongside the CLAUDE.md that references them" | [memory][mem] |
++| A rule for one part of the code goes in `.claude/rules/` with `paths:` | "A path-scoped rule loads when Claude uses the Read, Write, or Edit tool on a matching file"; rules without `paths:` load at launch | [memory][mem] |
++| A rule holds only what the agent could not work out from the code; a rule with no exceptions becomes a test, hook or deny rule, not emphasis (IMPORTANT, capitals) | `CLAUDE.md` "only holds what Claude couldn't work out from the code itself"; "piling on emphasis mostly makes Claude over-apply the rule. If it's a rule that can't bend, turn it into a hook or a deny rule" | [best practices][bp] |
++| One mission per chat; `/clear` between unrelated tasks | `/clear` costs nothing; old context is paid in every following message. `/compact` is itself a large request | [costs][costs] · [best practices][bp] |
++| After two failed corrections: `/clear` and a better prompt | The third correction is added to a history with two wrong attempts that keep being reread | [best practices][bp] |
++| Model and effort chosen at the start of the chat, never changed in the middle | Changing the model invalidates the whole cache: the next turn rereads everything at full price | [prompt caching][pc] |
++| Filter output at the source: `grep`, `head`, `--jq`, failed-job logs only, files read by range | Output dumped into the context is reread in every turn for the rest of the chat | [costs][costs] |
++| Web documentation by section: the list of headings, then only the section needed | A whole documentation page can be tens of thousands of characters, reread in every turn | [costs][costs] |
++| A CLI before an MCP server | A CLI adds no tool listing to the context | [costs][costs] |
++| A subagent only for parallel independent work, verbose output, or a reviewer that has not seen the code | Each subagent starts from zero (gathers again the context the conversation already had) and adds requests. Delegating does not make the answer better | [best practices][bp] · [costs][costs] |
++| Specific requests (file, function, done criterion) | A vague request triggers a wide sweep of the code | [costs][costs] |
++
++## How to measure
++
++Decide with data, not by guess. A change that promises to save tokens is measured before and after, on comparable missions:
++
++- **`/context`**: what takes up the context now (loaded rules, tools, history). Use it to check the real size of the rules.
++- **`/usage`**: the session's tokens per model (input, output, cache reads and writes) and the share served from the cache.
++
++Record the before and after, with the date and the mission, in the pull request of the change.
++
++[mem]: https://code.claude.com/docs/en/memory
++[costs]: https://code.claude.com/docs/en/costs
++[bp]: https://code.claude.com/docs/en/best-practices
++[pc]: https://code.claude.com/docs/en/prompt-caching
+diff --git a/docs/ai-workflow/README.md b/docs/ai-workflow/README.md
+new file mode 100644
+index 0000000..998855b
+--- /dev/null
++++ b/docs/ai-workflow/README.md
+@@ -0,0 +1,16 @@
++# AI workflow
++
++How the AI coding agent works on this repository.
++
++| File | What it is |
++| --- | --- |
++| [PROJECT_SESSION_SUMMARY.md](../PROJECT_SESSION_SUMMARY.md) | Handoff between chats: current state and the next mission. One chat works on one mission; the agent reads this first and updates it in the mission's own pull request |
++| [AGENT_TOKEN_SPEND.md](AGENT_TOKEN_SPEND.md) | Why the always-loaded rules stay short, with sources, and how to measure a change that promises to save context |
++
++The rules live in the repository:
++
++- [CLAUDE.md](../../CLAUDE.md): this project's contracts and rules, loaded in every chat;
++- [.claude/rules/core.md](../../.claude/rules/core.md): the rules every project shares, loaded in every chat; it comes from the template and is not edited here;
++- [.claude/rules/](../../.claude/rules/): the other files load only when the agent works on the paths in their `paths:` frontmatter.
++
++Document templates: [ADR](../adr/template.md), [spike report](../spikes/template.md). Policies: [flaky tests](../FLAKY_TESTS.md), [known issues](../KNOWN_ISSUES.md).
+diff --git a/docs/spikes/template.md b/docs/spikes/template.md
+new file mode 100644
+index 0000000..be43f7d
+--- /dev/null
++++ b/docs/spikes/template.md
+@@ -0,0 +1,27 @@
++# Spike: the question it answers
++
++- **Issue:** #N
++- **Date:** YYYY-MM-DD
++- **Timebox:** how long it may take before it stops, with or without an answer
++
++A spike is throwaway work that answers one question before a decision. Its code does not merge; this report does, as `docs/spikes/YYYY-MM-DD-short-name.md`.
++
++## Question
++
++The one question, phrased so that the answer changes what happens next.
++
++## What was tried
++
++Each experiment: the setup (versions, environment, commands) precise enough to repeat it, and its result.
++
++## Findings
++
++What was **observed**, each with its evidence (output, measurement, link). Hypotheses that were not tested stay labelled as hypotheses.
++
++## Answer
++
++The answer to the question, or "not answered" with what is still missing.
++
++## Next step
++
++The decision, issue or ADR the answer feeds.
+diff --git a/eslint.config.mjs b/eslint.config.mjs
+new file mode 100644
+index 0000000..d8aa058
+--- /dev/null
++++ b/eslint.config.mjs
+@@ -0,0 +1,31 @@
++// @ts-check
++import eslint from '@eslint/js';
++import playwright from 'eslint-plugin-playwright';
++import { defineConfig } from 'eslint/config';
++import tseslint from 'typescript-eslint';
++
++export default defineConfig(
++  { ignores: ['node_modules/', 'test-results/', 'playwright-report/', 'blob-report/'] },
++  eslint.configs.recommended,
++  tseslint.configs.strictTypeChecked,
++  {
++    languageOptions: {
++      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
++    },
++    rules: {
++      // A forgotten `await` is the first source of flaky Playwright tests:
++      // the step races the next one and the failure surfaces somewhere else
++      '@typescript-eslint/no-floating-promises': 'error',
++      '@typescript-eslint/no-misused-promises': 'error',
++    },
++  },
++  {
++    files: ['tests/**/*.ts'],
++    extends: [playwright.configs['flat/recommended']],
++    rules: {
++      'playwright/no-focused-test': 'error',
++      'playwright/no-wait-for-timeout': 'error',
++      'playwright/prefer-web-first-assertions': 'error',
++    },
++  },
++);
+diff --git a/osv-scanner.toml b/osv-scanner.toml
+new file mode 100644
+index 0000000..999376a
+--- /dev/null
++++ b/osv-scanner.toml
+@@ -0,0 +1,17 @@
++# Vulnerability exceptions for the `audit` job of .github/workflows/ci.yml
++# (OSV-Scanner, https://google.github.io/osv-scanner/configuration/).
++#
++# Policy: any known vulnerability fails the job, dev dependencies included
++# (they are what this project runs). When a patched version exists, pin it in
++# package.json "overrides"; never `npm audit fix --force` (it can downgrade a
++# major) nor continue-on-error. Only when no fix is published, and only if the
++# vulnerable code is not exploitable here, add an exception below with:
++# - a reason that says why it is not exploitable in this repository;
++# - an effectiveUntil at most 30 days ahead: when it expires the job fails
++#   again and forces a new decision;
++# - a tracking issue, closed when the exception is removed.
++#
++# [[IgnoredVulns]]
++# id = "GHSA-xxxx-xxxx-xxxx"
++# effectiveUntil = 2026-01-31
++# reason = "Why it is not exploitable here. Tracking: #N"
+diff --git a/package.json b/package.json
+new file mode 100644
+index 0000000..dacfcd1
+--- /dev/null
++++ b/package.json
+@@ -0,0 +1,33 @@
++{
++  "name": "shop-e2e",
++  "version": "0.1.0",
++  "private": true,
++  "type": "module",
++  "engines": {
++    "node": ">=26.13.1"
++  },
++  "scripts": {
++    "typecheck": "tsc",
++    "lint": "eslint --max-warnings=0 .",
++    "format": "prettier --write .",
++    "format:check": "prettier --check .",
++    "check": "npm run typecheck && npm run lint && npm run format:check && npm run check:deps",
++    "check:deps": "node scripts/check-dependency-ignores.ts",
++    "test": "playwright test",
++    "smoke": "playwright test --grep @smoke"
++  },
++  "devDependencies": {
++    "@eslint/js": "10.0.1",
++    "@playwright/test": "1.65.1",
++    "@types/node": "26.6.6",
++    "@types/semver": "7.8.0",
++    "eslint": "10.15.0",
++    "eslint-plugin-playwright": "2.12.2",
++    "prettier": "3.10.1",
++    "semver": "7.8.6",
++    "typescript": "6.0.3",
++    "typescript-eslint": "8.73.0",
++    "yaml": "2.9.1",
++    "zod": "4.6.7"
++  }
++}
+diff --git a/playwright.config.ts b/playwright.config.ts
+new file mode 100644
+index 0000000..25d479d
+--- /dev/null
++++ b/playwright.config.ts
+@@ -0,0 +1,38 @@
++import { defineConfig, devices } from '@playwright/test';
++import { env } from './src/config/env.ts';
++
++export default defineConfig({
++  testDir: './tests',
++  fullyParallel: true,
++  // A test.only committed by mistake would silently skip the rest of the suite
++  forbidOnly: env.CI,
++  // Retries diagnose, they do not pass a build (docs/FLAKY_TESTS.md): a test
++  // that fails and then passes on the same commit is proven flaky in one run,
++  // and failOnFlakyTests turns that run red so the flake gets an issue
++  retries: env.CI ? 2 : 0,
++  failOnFlakyTests: env.CI,
++  // CI: github annotates the failures on the pull request, list keeps them
++  // readable in the log, and html writes the report the workflow uploads.
++  // A command run by a Claude Code tool (CLAUDE_CODE_CHILD_SESSION, set in
++  // the commands its tools spawn: code.claude.com/docs/en/env-vars): dot,
++  // one character per test and only the failures in full, because the agent
++  // pays for every line it reads. Anyone else: list, one line per test
++  reporter: env.CI
++    ? [['github'], ['list'], ['html', { open: 'never' }]]
++    : env.CLAUDE_CODE_CHILD_SESSION !== undefined
++      ? [['dot']]
++      : [['list']],
++  use: {
++    baseURL: env.BASE_URL,
++    // A trace of the retry shows what differed from the failed attempt
++    trace: 'on-first-retry',
++    screenshot: 'only-on-failure',
++  },
++  projects: [
++    {
++      name: 'chromium',
++      testDir: './tests/e2e',
++      use: { ...devices['Desktop Chrome'] },
++    },
++  ],
++});
+diff --git a/scripts/check-dependency-ignores.ts b/scripts/check-dependency-ignores.ts
+new file mode 100644
+index 0000000..f1d3710
+--- /dev/null
++++ b/scripts/check-dependency-ignores.ts
+@@ -0,0 +1,87 @@
++// Sentinel for the TypeScript major-version ignore in .github/dependabot.yml.
++//
++// The ignore exists because typescript-eslint's peer dependency rejects the
++// next TypeScript major, so every Dependabot PR for it would fail `npm ci`.
++// A Dependabot ignore is silent: nothing says when its reason is gone. This
++// check fails as soon as the installed typescript-eslint accepts the next
++// major while the ignore is still there. It fires in the Dependabot PR that
++// brings that typescript-eslint version. Fix it on main, not on Dependabot's
++// branch (a push there stops Dependabot from rebasing it): delete the ignore
++// in a PR of its own, then comment "@dependabot rebase" on the blocked PR.
++// Dependabot then proposes the TypeScript major in a separate PR.
++import { readFileSync } from 'node:fs';
++import semver from 'semver';
++import { parse } from 'yaml';
++import { z } from 'zod';
++
++const readFile = (relativePath: string): string =>
++  readFileSync(new URL(`../${relativePath}`, import.meta.url), 'utf8');
++
++// Fail fast with the file name and the offending field, not a bare ZodError
++const parseFile = <T>(relativePath: string, schema: z.ZodType<T>, data: unknown): T => {
++  const parsed = schema.safeParse(data);
++  if (!parsed.success) {
++    throw new Error(`Unexpected shape of ${relativePath}:\n${z.prettifyError(parsed.error)}`);
++  }
++  return parsed.data;
++};
++const parseJsonFile = <T>(relativePath: string, schema: z.ZodType<T>): T =>
++  parseFile(relativePath, schema, JSON.parse(readFile(relativePath)));
++
++// Tolerant reader: only the fields this check needs
++const dependabotSchema = z.object({
++  updates: z.array(
++    z.object({
++      'package-ecosystem': z.string(),
++      ignore: z
++        .array(
++          z.object({
++            'dependency-name': z.string(),
++            'update-types': z.array(z.string()).optional(),
++          }),
++        )
++        .optional(),
++    }),
++  ),
++});
++const typescriptSchema = z.object({ version: z.string() });
++const typescriptEslintSchema = z.object({
++  version: z.string(),
++  peerDependencies: z.object({ typescript: z.string() }),
++});
++
++const dependabotPath = '.github/dependabot.yml';
++const dependabot = parseFile(dependabotPath, dependabotSchema, parse(readFile(dependabotPath)));
++// Any ignore for typescript counts, whatever its shape (update-types,
++// versions, or none at all): matching only the exact current entry would let a
++// rewritten rule keep blocking the upgrade while silencing this alarm.
++const typescriptIgnored = dependabot.updates
++  .filter((update) => update['package-ecosystem'] === 'npm')
++  .flatMap((update) => update.ignore ?? [])
++  .some((rule) => rule['dependency-name'] === 'typescript');
++
++if (!typescriptIgnored) {
++  console.log(`No typescript ignore in ${dependabotPath}: nothing to check.`);
++} else {
++  const typescript = parseJsonFile('node_modules/typescript/package.json', typescriptSchema);
++  const typescriptEslint = parseJsonFile(
++    'node_modules/typescript-eslint/package.json',
++    typescriptEslintSchema,
++  );
++  const nextMajor = semver.major(typescript.version) + 1;
++  const peerRange = typescriptEslint.peerDependencies.typescript;
++
++  if (semver.intersects(peerRange, `>=${String(nextMajor)}.0.0`)) {
++    console.error(
++      `typescript-eslint ${typescriptEslint.version} accepts TypeScript ${String(nextMajor)} ` +
++        `(peer: "${peerRange}"). Remove the typescript ignore from ${dependabotPath} in a ` +
++        `pull request of its own to main, then comment "@dependabot rebase" on this one.`,
++    );
++    process.exitCode = 1;
++  } else {
++    console.log(
++      `TypeScript major ignore still needed: typescript-eslint ${typescriptEslint.version} ` +
++        `peer "${peerRange}" rejects TypeScript ${String(nextMajor)}.`,
++    );
++  }
++}
+diff --git a/src/README.md b/src/README.md
+new file mode 100644
+index 0000000..89b40d4
+--- /dev/null
++++ b/src/README.md
+@@ -0,0 +1,3 @@
++# Support code
++
++What the tests use but is not a test: configuration ([`config/env.ts`](config/env.ts), the only file the pack ships), and later the project's page objects, API clients and test data. The pack ships no such abstraction on purpose: they depend on the application, so they are written when the first real tests need them, one folder per kind (for example `src/pages/`, `src/api/`, `src/data/`).
+diff --git a/src/config/env.ts b/src/config/env.ts
+new file mode 100644
+index 0000000..312d1af
+--- /dev/null
++++ b/src/config/env.ts
+@@ -0,0 +1,32 @@
++import { existsSync } from 'node:fs';
++import { loadEnvFile } from 'node:process';
++import { z } from 'zod';
++
++// Local runs read a .env file; in CI the variables come from the workflow.
++// A variable already set in the shell wins over the file, so a one-off
++// `BASE_URL=... npm test` still works with a .env in place.
++const envFile = new URL('../../.env', import.meta.url);
++if (existsSync(envFile)) {
++  loadEnvFile(envFile);
++}
++
++// Every variable the suite reads, documented in .env.example
++const envSchema = z.object({
++  BASE_URL: z.url({ protocol: /^https?$/ }),
++  CI: z.stringbool().default(false),
++  // Set by Claude Code in the commands its tools run (playwright.config.ts).
++  // Its presence is the signal, not its value (seen: 1), which Claude Code owns
++  CLAUDE_CODE_CHILD_SESSION: z.string().optional(),
++});
++
++const parsed = envSchema.safeParse(process.env);
++
++// Fail fast: a missing variable stops the run before any test starts, with a
++// message naming the variable, instead of the same confusing failure in every test
++if (!parsed.success) {
++  throw new Error(
++    `Invalid environment configuration (see .env.example):\n${z.prettifyError(parsed.error)}`,
++  );
++}
++
++export const env = parsed.data;
+diff --git a/tests/README.md b/tests/README.md
+new file mode 100644
+index 0000000..2c673e6
+--- /dev/null
++++ b/tests/README.md
+@@ -0,0 +1,3 @@
++# Tests
++
++One folder per test type, each a Playwright project in [`playwright.config.ts`](../playwright.config.ts): `api/` for tests that use only the `request` fixture (no browser starts), `e2e/` for tests that drive a browser. Each starts with a `smoke.spec.ts` tagged `@smoke`, which only proves the system under test answers; `npm run smoke` runs the tagged tests alone. Replace each smoke with a real test once there is one, and keep the `@smoke` tag on the fastest test that proves the system is up.
+diff --git a/tests/e2e/smoke.spec.ts b/tests/e2e/smoke.spec.ts
+new file mode 100644
+index 0000000..b9f2ecf
+--- /dev/null
++++ b/tests/e2e/smoke.spec.ts
+@@ -0,0 +1,10 @@
++import { test, expect } from '@playwright/test';
++
++// The tracer bullet of the template's decision
++// (https://github.com/brunoccalmeida/automation-template/blob/main/docs/adr/0003-stack-agnostic-core-defines-contracts.md):
++// a browser opens the system under test.
++// Replace it with the project's first real end-to-end test once there is one.
++test('the system under test opens in a browser', { tag: '@smoke' }, async ({ page }) => {
++  const response = await page.goto('/');
++  expect(response?.ok(), 'GET / did not answer with a success status').toBe(true);
++});
+diff --git a/tsconfig.json b/tsconfig.json
+new file mode 100644
+index 0000000..659e03e
+--- /dev/null
++++ b/tsconfig.json
+@@ -0,0 +1,24 @@
++{
++  "compilerOptions": {
++    "target": "ES2023",
++    "module": "nodenext",
++    "moduleResolution": "nodenext",
++    "lib": ["ES2023", "DOM"],
++    "types": ["node"],
++    "strict": true,
++    "noUncheckedIndexedAccess": true,
++    "noImplicitOverride": true,
++    "noImplicitReturns": true,
++    "noFallthroughCasesInSwitch": true,
++    "exactOptionalPropertyTypes": true,
++    "verbatimModuleSyntax": true,
++    "allowJs": true,
++    "checkJs": true,
++    "skipLibCheck": true,
++    "forceConsistentCasingInFileNames": true,
++    "noEmit": true,
++    "allowImportingTsExtensions": true
++  },
++  "include": ["**/*.ts", "**/*.mjs"],
++  "exclude": ["node_modules", "test-results", "playwright-report", "blob-report"]
++}

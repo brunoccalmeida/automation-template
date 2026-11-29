@@ -1,0 +1,120 @@
+commit (mission branch)
+
+test(e2e): cover the login page (#2)
+
+Closes #2
+
+## What
+
+- `tests/e2e/login.spec.ts`: a valid login reaches "My account"; a
+wrong password shows "Invalid username or password." and stays on
+`/login`. The wrong-password test repeats the attempt three times, so it
+also proves the error does not change between attempts.
+- `src/config/env.ts`, `.env.example`: `CUSTOMER_USERNAME` and
+`CUSTOMER_PASSWORD`, validated at startup like `BASE_URL`.
+- `.github/workflows/ci.yml`, `README.md`: the username as an Actions
+variable, the password as an Actions secret.
+
+## How RED was seen
+
+- Before the page existed in staging, `npm test -- tests/e2e/login.spec.ts`:
+both tests failed with `locator.fill: Timeout ... getByLabel('Username')`.
+- Mutations seen failing, then undone: expecting the heading "My orders"
+in the valid-login test failed with `toBeVisible` on "My orders"; the
+expected error text changed to "Wrong password." failed with
+`toHaveText` showing the received "Invalid username or password.".
+- Without `CUSTOMER_PASSWORD` in `.env`, the run stopped at startup with
+`Invalid environment configuration` naming the variable.
+
+Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .env.example             |  4 ++++
+ .github/workflows/ci.yml |  2 ++
+ README.md                |  2 +-
+ src/config/env.ts        |  3 +++
+ tests/e2e/login.spec.ts  | 26 ++++++++++++++++++++++++++
+ 5 files changed, 36 insertions(+), 1 deletion(-)
+
+diff --git a/.env.example b/.env.example
+index ecb6de3..6567555 100644
+--- a/.env.example
++++ b/.env.example
+@@ -3,3 +3,7 @@
+ 
+ # The system under test: an http(s) URL, the base of page.goto and request
+ BASE_URL=
++
++# The test customer: an account in the system under test that the login tests use
++CUSTOMER_USERNAME=
++CUSTOMER_PASSWORD=
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 4415255..74f829b 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -88,6 +88,8 @@ jobs:
+         run: npm test
+         env:
+           BASE_URL: ${{ vars.BASE_URL }}
++          CUSTOMER_USERNAME: ${{ vars.CUSTOMER_USERNAME }}
++          CUSTOMER_PASSWORD: ${{ secrets.CUSTOMER_PASSWORD }}
+ 
+       # The HTML report of the run (playwright.config.ts writes it in CI),
+       # kept as an artifact of the run instead of a GitHub Pages site: a Pages
+diff --git a/README.md b/README.md
+index de92cdc..d62d142 100644
+--- a/README.md
++++ b/README.md
+@@ -17,6 +17,6 @@ npm run smoke
+ | `npm test` | The whole suite |
+ | `npm run smoke` | Only the tests tagged `@smoke` |
+ 
+-In CI, set `BASE_URL` as an Actions variable of the repository. The `audit` job fails on a known vulnerability in `package-lock.json` (exceptions and their policy: [`osv-scanner.toml`](osv-scanner.toml)), and each run keeps its HTML report as the `playwright-report` artifact.
++In CI, set `BASE_URL` and `CUSTOMER_USERNAME` as Actions variables of the repository and `CUSTOMER_PASSWORD` as an Actions secret. The `audit` job fails on a known vulnerability in `package-lock.json` (exceptions and their policy: [`osv-scanner.toml`](osv-scanner.toml)), and each run keeps its HTML report as the `playwright-report` artifact.
+ 
+ A command run by a Claude Code tool gets the `dot` reporter (one character per test, failures in full); a terminal gets `list`.
+diff --git a/src/config/env.ts b/src/config/env.ts
+index 312d1af..7238006 100644
+--- a/src/config/env.ts
++++ b/src/config/env.ts
+@@ -14,6 +14,9 @@ if (existsSync(envFile)) {
+ const envSchema = z.object({
+   BASE_URL: z.url({ protocol: /^https?$/ }),
+   CI: z.stringbool().default(false),
++  // The test customer's credentials, an account in the system under test
++  CUSTOMER_USERNAME: z.string().min(1),
++  CUSTOMER_PASSWORD: z.string().min(1),
+   // Set by Claude Code in the commands its tools run (playwright.config.ts).
+   // Its presence is the signal, not its value (seen: 1), which Claude Code owns
+   CLAUDE_CODE_CHILD_SESSION: z.string().optional(),
+diff --git a/tests/e2e/login.spec.ts b/tests/e2e/login.spec.ts
+new file mode 100644
+index 0000000..780d898
+--- /dev/null
++++ b/tests/e2e/login.spec.ts
+@@ -0,0 +1,26 @@
++import { test, expect } from '@playwright/test';
++import { env } from '../../src/config/env';
++
++test.beforeEach(async ({ page }) => {
++  await page.goto('/login');
++  await page.getByLabel('Username').fill(env.CUSTOMER_USERNAME);
++});
++
++test('a customer with valid credentials logs in', async ({ page }) => {
++  await page.getByLabel('Password').fill(env.CUSTOMER_PASSWORD);
++  await page.getByRole('button', { name: 'Log in' }).click();
++
++  await expect(page.getByRole('heading', { name: 'My account' })).toBeVisible();
++});
++
++// Repeated on purpose: the error must stay the same on every attempt, so the
++// page never hints at what was wrong
++test('a wrong password shows the error on every attempt', async ({ page }) => {
++  for (let attempt = 1; attempt <= 3; attempt++) {
++    await page.getByLabel('Password').fill(`wrong-password-${attempt}`);
++    await page.getByRole('button', { name: 'Log in' }).click();
++
++    await expect(page.getByRole('alert')).toHaveText('Invalid username or password.');
++  }
++  await expect(page).toHaveURL(/\/login$/);
++});
