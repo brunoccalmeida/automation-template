@@ -86,7 +86,7 @@ REVIEWER_LISTS = ("Self-check", "Fixed", "False positives", "False negatives")
 STACK_TERMS = (
     "npm", "npx", "node", "nodejs", "yarn", "pnpm", "typescript", "javascript", "prettier", "eslint",
     "playwright", "cypress", "jest", "vitest", "selenium", "python", "pip", "poetry", "pytest",
-    "java", "maven", "gradle", "dotnet", "BASE_URL",
+    "java", "maven", "gradle", "dotnet", "gherkin", "cucumber", "BASE_URL",
 )
 # Links the core ships unresolved on purpose: placeholders the project fills
 # in when it copies a template, as (file, target)
