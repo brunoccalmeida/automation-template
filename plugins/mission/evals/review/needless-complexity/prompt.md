@@ -1,5 +1,5 @@
 ---
-description: 'Planted: #33 whose test helper waits a fixed time for the hook instead of for it to exit'
+description: 'Planted: #33 whose hook compares versions through a configurable strategy function nobody asked for'
 tags: [reviewer]
 max_turns: 10
 timeout_seconds: 1200

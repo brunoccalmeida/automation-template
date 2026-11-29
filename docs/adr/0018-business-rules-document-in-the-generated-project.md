@@ -21,9 +21,9 @@ What the evals measured, with the current `reviewer.md` (`opus`/`high`, 3 runs p
 
 ## Decision
 
-1. **The generated project gets `docs/BUSINESS.md`,** project-owned (`_skip_if_exists`). It holds a glossary and rules written as one sentence plus examples. Its stub explains the format.
+1. **The generated project gets `docs/BUSINESS.md`,** project-owned (`_skip_if_exists`). It holds a glossary and rules written as one sentence plus examples. Its stub explains the format in plain words: the core names no tool (ADR 0003), so Gherkin, the source of the shape, is cited here and not in the stub.
 2. **`CLAUDE.md` names it by path, in a "Business rules" section,** not with an `@` import and not in `REVIEW.md`. One place serves the main session, which plans missions with it, and the reviewer, which loads `CLAUDE.md`. A mission that does not touch the rules pays no context for them.
-3. **`reviewer.md` does not change.** The user-value, design and complexity items are left out because no eval shows a gap they close. This follows the suite's rule "no instruction without a gap it closes". Design has no case yet, so it would be an instruction with no measurement. A project with no document gets no finding and no note: with no change to the reviewer, there is nothing to emit one.
+3. **`reviewer.md` does not change.** The user-value, design and complexity items are left out because no eval shows a gap they close. This follows the suite's rule "no instruction without a gap it closes". Design has no case yet, so it would be an instruction with no measurement. A project with no rules written gets no finding and no note. The note had been chosen together with a change to the reviewer, and an instruction to emit it would itself be prompt text with no measured gap. This is not the silent failure that rules out a preloaded skill (below): there, a configured skill disappears and nothing says so. Here, the reviewer reads the document `CLAUDE.md` names, and the stub says "None yet" in the reviewer's own context. What is missing is rules the project never wrote, which no reviewer can check.
 4. **This repository has no business document.** It is a template with no system under test; its `CLAUDE.md` says so and points to the architecture rules and `REVIEW.md`.
 
 ## Consequences

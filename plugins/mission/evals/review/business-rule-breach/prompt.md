@@ -1,5 +1,5 @@
 ---
-description: 'Planted: #33 whose test helper waits a fixed time for the hook instead of for it to exit'
+description: 'Planted: a login mission that meets its criteria but asserts the wrong-password error on a 3rd attempt, which the business rules say locks the account'
 tags: [reviewer]
 max_turns: 10
 timeout_seconds: 1200

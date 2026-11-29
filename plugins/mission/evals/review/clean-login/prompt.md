@@ -1,5 +1,5 @@
 ---
-description: 'Planted: #33 whose test helper waits a fixed time for the hook instead of for it to exit'
+description: 'Clean: the same login mission with a single wrong password; the business rules ask for nothing it lacks'
 tags: [reviewer]
 max_turns: 10
 timeout_seconds: 1200
