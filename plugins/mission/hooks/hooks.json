@@ -18,7 +18,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "[ -d \"${CLAUDE_PLUGIN_ROOT}\" ] || printf '%s\\n' '{\"decision\":\"block\",\"reason\":\"The mission plugin files this session loaded are gone (a plugin update removed their directory), so the scripts this command runs would fail. Run /reload-plugins, then run the command again.\"}'",
+            "command": "[ -d \"${CLAUDE_PLUGIN_ROOT}\" ] || printf '%s\\n' '{\"decision\":\"block\",\"reason\":\"The mission plugin files this session loaded are gone (most likely removed by a plugin update), so the scripts this command runs would fail. Run /reload-plugins, then run the command again.\"}'",
             "timeout": 10
           }
         ]
