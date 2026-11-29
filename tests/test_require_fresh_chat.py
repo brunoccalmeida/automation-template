@@ -51,10 +51,15 @@ ASSISTANT_REPLY = {
 }
 
 
-def expansion_hooks() -> list[dict]:
-    """The UserPromptExpansion matcher groups the plugin declares."""
+def fresh_chat_group() -> dict:
+    """The UserPromptExpansion group that runs require-fresh-chat.sh."""
     config = json.loads(HOOKS_FILE.read_text(encoding="utf-8"))
-    return config["hooks"]["UserPromptExpansion"]
+    (group,) = (
+        group
+        for group in config["hooks"]["UserPromptExpansion"]
+        if any("require-fresh-chat.sh" in handler["command"] for handler in group["hooks"])
+    )
+    return group
 
 
 def write_transcript(directory: Path, records: list[dict]) -> Path:
@@ -67,7 +72,7 @@ def write_transcript(directory: Path, records: list[dict]) -> Path:
 
 def run_hook(hook_input: dict) -> subprocess.CompletedProcess:
     """Run the declared command for /mission:ship-pr with this input."""
-    (group,) = expansion_hooks()
+    group = fresh_chat_group()
     (handler,) = group["hooks"]
     return subprocess.run(
         [SH, "-c", handler["command"]],
@@ -168,7 +173,7 @@ class MatcherTest(unittest.TestCase):
     Python's re.search agrees with RegExp.prototype.test for this pattern."""
 
     def setUp(self) -> None:
-        (group,) = expansion_hooks()
+        group = fresh_chat_group()
         self.matcher = group["matcher"]
 
     def test_matches_ship_pr(self) -> None:
