@@ -1,6 +1,6 @@
 # N. Title of the decision
 
-- **Status:** Proposed | Accepted | Superseded by [ADR N](NNNN-title.md)
+- **Status:** Proposed | Accepted | Superseded by `[ADR N](NNNN-title.md)`
 - **Date:** YYYY-MM-DD
 
 ## Context
