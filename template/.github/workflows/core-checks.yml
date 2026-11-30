@@ -11,6 +11,14 @@ name: Core checks
 # caller's name, so a group here could cancel the caller itself.
 on:
   workflow_call:
+    inputs:
+      # Git pathspecs added to the docs check, separated by spaces, such as
+      # ':(exclude)template' for files whose links resolve only elsewhere
+      # (gitglossary, "pathspec": exclude magic). Empty: every tracked .md.
+      docs-pathspecs:
+        type: string
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -32,6 +40,31 @@ jobs:
 
       - name: Check that text files are UTF-8
         run: sh .github/scripts/check-text-encoding.sh
+
+  # The always-loaded rule files stay under 200 lines and every relative
+  # link in a tracked .md resolves, after the project edits its own files
+  # too (https://github.com/brunoccalmeida/automation-template/issues/113).
+  # The script's header lists what it checks.
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The input goes through env, not inline, against script injection
+      # (GitHub Docs, "Security hardening", intermediate environment
+      # variable). Unquoted to split it into pathspecs; set -f keeps the
+      # shell from expanding a * in them, which Git matches itself.
+      - name: Check the rule budget and relative links
+        env:
+          DOCS_PATHSPECS: ${{ inputs.docs-pathspecs }}
+        run: |
+          set -f
+          sh .github/scripts/check-docs.sh $DOCS_PATHSPECS
 
   # Secret scanning with gitleaks over the history of the tested commit (on a
   # PR, the merge commit: what the main branch would become). A key pushed to

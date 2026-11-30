@@ -102,6 +102,7 @@ ADOPTED = (
     "docs/ai-workflow/AGENT_TOKEN_SPEND.md",
     ".github/workflows/core-checks.yml",
     ".github/scripts/check-text-encoding.sh",
+    ".github/scripts/check-docs.sh",
     ".github/scripts/apply-github-settings.sh",
     ".github/ISSUE_TEMPLATE/1-mission.yml",
     ".github/pull_request_template.md",
@@ -430,6 +431,36 @@ class GeneratedProjectTest(unittest.TestCase):
                 if (name, target) not in PLACEHOLDER_LINKS and not (document.parent / target.split("#")[0]).exists():
                     broken.append(f"{name} -> {target}")
         self.assertEqual(broken, [], "links to files that do not exist")
+
+    def test_docs_check_passes_the_render_and_rejects_later_edits(self) -> None:
+        # The shipped check (#113) keeps both rules after the project edits
+        # its own files: the render passes, and each probe edit fails it
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / "project"
+            shutil.copytree(self.project, project)
+            _run(*GIT, "init", "-q", cwd=project)
+
+            def check() -> subprocess.CompletedProcess[str]:
+                _run(*GIT, "add", "-A", cwd=project)
+                return subprocess.run(
+                    ["sh", ".github/scripts/check-docs.sh"], cwd=project, capture_output=True, text=True, timeout=TIMEOUT_SECONDS
+                )
+
+            rendered = check()
+            self.assertEqual((rendered.returncode, rendered.stderr), (0, ""), "the rendered project fails its own docs check")
+            claude_md = project / "CLAUDE.md"
+            original = claude_md.read_text(encoding="utf-8")
+            probes = {
+                "a 201-line CLAUDE.md": (claude_md, "".join(f"line {n}\n" for n in range(201)), "CLAUDE.md: 201 lines"),
+                "a broken link": (claude_md, original + "\nSee [the guide](docs/missing.md).\n", "links to docs/missing.md"),
+            }
+            for probe, (path, text, message) in probes.items():
+                with self.subTest(probe=probe):
+                    path.write_text(text, encoding="utf-8")
+                    result = check()
+                    path.write_text(original, encoding="utf-8")
+                    self.assertEqual(result.returncode, 1, f"{probe} passed:\n{result.stderr}")
+                    self.assertIn(message, result.stderr)
 
     def test_references_to_this_repository_are_full_urls(self) -> None:
         # In a generated project, "#71" is that project's issue 71 and

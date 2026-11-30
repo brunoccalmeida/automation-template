@@ -123,6 +123,10 @@ jobs:
     uses: $/.github/workflows/core-checks.yml
     permissions:
       contents: read
+    # template/ links resolve only after rendering; test_template.py checks
+    # them in the generated project
+    with:
+      docs-pathspecs: ':(exclude)template'
 
   # The single required check of the ruleset on main (contract `gate`).
   # Requiring each job by name would mean editing the ruleset whenever a job
