@@ -475,7 +475,9 @@ class GeneratedProjectTest(unittest.TestCase):
 
     def test_settings_register_the_mission_marketplace(self) -> None:
         # The marketplace in extraKnownMarketplaces with auto-update off, and
-        # each of its plugins enabled (plugins/mission/README.md)
+        # only the mission plugin enabled (plugins/mission/README.md): the
+        # marketplace's other plugins serve one domain, and a project enables
+        # them itself (docs/adr/0019)
         settings_file = self.project / ".claude" / "settings.json"
         self.assertTrue(settings_file.is_file(), ".claude/settings.json not rendered")
         settings = json.loads(settings_file.read_text(encoding="utf-8"))
@@ -484,9 +486,8 @@ class GeneratedProjectTest(unittest.TestCase):
         self.assertIsNotNone(entry, f"marketplace {marketplace['name']} not registered: {settings}")
         self.assertEqual(entry["source"], {"source": "github", "repo": "brunoccalmeida/automation-template"})
         self.assertIs(entry["autoUpdate"], False)
-        for plugin in marketplace["plugins"]:
-            with self.subTest(plugin=plugin["name"]):
-                self.assertIs(settings.get("enabledPlugins", {}).get(f"{plugin['name']}@{marketplace['name']}"), True)
+        self.assertIn("mission", [plugin["name"] for plugin in marketplace["plugins"]])
+        self.assertEqual(settings.get("enabledPlugins"), {f"mission@{marketplace['name']}": True})
 
     def test_document_templates_are_rendered(self) -> None:
         for path, title in DOCUMENTS.items():

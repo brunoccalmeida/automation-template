@@ -1,0 +1,11 @@
+{
+  "name": "supabase-audit",
+  "description": "Write up and rate the findings of a security review of a Supabase app's configuration, with OWASP Risk Rating factor scores.",
+  "author": {
+    "name": "Bruno Almeida",
+    "url": "https://github.com/brunoccalmeida"
+  },
+  "repository": "https://github.com/brunoccalmeida/automation-template",
+  "license": "MIT",
+  "keywords": ["security", "audit", "supabase", "owasp"]
+}

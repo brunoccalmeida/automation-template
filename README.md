@@ -99,9 +99,9 @@ copier update
 
 Copier reads the answers and the version in `.copier-answers.yml`, moves to the latest tag and applies the template's changes while keeping the project's; where it cannot tell which to keep, it writes conflict markers into the file, as `git merge` does, for you to resolve ([Updating a project](https://copier.readthedocs.io/en/stable/updating/)). The files the project fills in (README, `CLAUDE.md`, the session summary, `ci.yml`, `dependabot.yml` and the pack's skeleton files) are rendered once and never overwritten (`_skip_if_exists` in [`copier.yml`](copier.yml)); to change anything else, add a file of your own instead of editing the template's. Review the diff, run the project's checks and commit it as one change. Never edit `.copier-answers.yml` by hand.
 
-## Claude Code plugin
+## Claude Code plugins
 
-The repository is also a Claude Code plugin marketplace, `brunoccalmeida-plugins`. Its [`mission`](plugins/mission/README.md) plugin carries the shared skills and reviewer agent: `/mission:close-mission`, `/mission:ship-pr` and `mission:reviewer`. A generated project registers it already; a project not generated from the template can install it alone, from its root, then commit `.claude/settings.json`:
+The repository is also a Claude Code plugin marketplace, `brunoccalmeida-plugins`, with two plugins. [`supabase-audit`](plugins/supabase-audit/README.md) serves one kind of project, the security review of a Supabase app, so the template does not enable it; a project of that kind installs it on its own ([ADR 0019](docs/adr/0019-domain-skills-in-a-plugin-of-their-own.md)). The [`mission`](plugins/mission/README.md) plugin carries the shared skills and reviewer agent: `/mission:close-mission`, `/mission:ship-pr` and `mission:reviewer`. A generated project registers it already; a project not generated from the template can install it alone, from its root, then commit `.claude/settings.json`:
 
 ```sh
 claude plugin marketplace add brunoccalmeida/automation-template --scope project

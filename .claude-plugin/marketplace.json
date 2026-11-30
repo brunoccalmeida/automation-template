@@ -1,6 +1,6 @@
 {
   "name": "brunoccalmeida-plugins",
-  "description": "Claude Code plugins for working in missions: one GitHub issue per chat, a Definition of Done, an independent reviewer and a merge decided by the branch ruleset.",
+  "description": "Claude Code plugins: mission, for working in missions (one GitHub issue per chat, a Definition of Done, an independent reviewer and a merge decided by the branch ruleset), and supabase-audit, for writing up the findings of a Supabase configuration review.",
   "owner": {
     "name": "Bruno Almeida",
     "url": "https://github.com/brunoccalmeida"
@@ -10,6 +10,11 @@
       "name": "mission",
       "source": "./plugins/mission",
       "description": "Close a mission, review its diff against the issue and ship the pull request through native auto-merge."
+    },
+    {
+      "name": "supabase-audit",
+      "source": "./plugins/supabase-audit",
+      "description": "Write up and rate the findings of a security review of a Supabase app's configuration, with OWASP Risk Rating factor scores."
     }
   ]
 }
