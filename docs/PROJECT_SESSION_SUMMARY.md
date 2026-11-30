@@ -35,7 +35,7 @@ Project state between chats. Read at the start of each mission (see `.claude/rul
 | 5. TS pack | 5a | #7 | `ts-playwright` pack | Walking skeleton with e2e/api options, extracted from the kit (done, [ADR 0014](adr/0014-ts-playwright-pack-walking-skeleton.md)) |
 | | 5b | #78 | Pack hardening | OSV audit, Dependabot ignore sentinel, compact agent output, HTML report as an artifact (done, [ADR 0015](adr/0015-ts-playwright-pack-hardening.md)) |
 | 6. Python pack | 6 | #8 | `python-behave-selenium` pack | Walking skeleton extracted from the UAT; proves the core is stack-agnostic. **Paused** ([ADR 0006](adr/0006-resume-copier-for-the-core-and-the-ts-pack.md)): one source only |
-| 7. Release | 7 | #9 | v1.0 | Tag, portfolio README with a diagram and "how to use", Scorecard (done, [v1.0.0](https://github.com/brunoccalmeida/automation-template/releases/tag/v1.0.0); fixes in [v1.0.1](https://github.com/brunoccalmeida/automation-template/releases/tag/v1.0.1)) |
+| 7. Release | 7 | #9 | v1.0 | Tag, portfolio README with a diagram and "how to use", Scorecard (done, [v1.0.0](https://github.com/brunoccalmeida/automation-template/releases/tag/v1.0.0); fixes in [v1.0.1](https://github.com/brunoccalmeida/automation-template/releases/tag/v1.0.1); [v2.0.0](https://github.com/brunoccalmeida/automation-template/releases/tag/v2.0.0), major for the new `docs` check) |
 | 8. Backlog | 8a | #10 | Adopt in the kit | `copier` in playwright-qa-starter-kit + fixes the template does not cover (done, kit#60) |
 | | 8b | #11 | Adopt in the UAT | The same in uat-automation-framework; proves `copier update` on a real project |
 | Plugin | A | #14 | Harness plugin | Marketplace + `mission` plugin, project contract, validation gate in CI (done) |
