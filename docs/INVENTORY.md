@@ -58,7 +58,8 @@ What it shows: the §8 line-ending question has three of four projects on `eol=l
 
 - **Dependencies** (core principles): Mission 4 (#6), with the core's Dependabot; the commands go to each pack. The generated core has no dependency yet (YAGNI).
 - **`workflows.md`** (path-scoped): the mission that brings the core's first workflow, Mission 3 (#5) or 4 (#6); a rule for files that do not exist would never load.
-- **Principles (Zen)**, the UAT's extra rule in "Wait for the final state" (a final state equal to the initial one: change the initial one first) and the why of one open pull request at a time: left out. The core keeps only what cannot be inferred and stays under its line limit; a mission that hits the gap reopens it with an issue (*judgment call*).
+- **Principles (Zen):** left out. The core keeps only what cannot be inferred and stays under its line limit; a mission that hits the gap reopens it with an issue (*judgment call*).
+- The UAT's extra rule in "Wait for the final state" (a final state equal to the initial one: change the initial one first) and the why of one open pull request at a time: left out here, then added to `core.md` by [#109](https://github.com/brunoccalmeida/automation-template/issues/109), once playwright-qa-starter-kit#33 found that a project reducing its rules to the project layer would otherwise repeat or lose them.
 
 ## 2. Skills and agent
 

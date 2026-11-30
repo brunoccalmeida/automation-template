@@ -88,6 +88,9 @@ intermediate state. Ask: "does this see the result, or a state that is still cha
 - "Not known yet" is not "yes": pending, `UNKNOWN` or an empty answer mean wait.
 - Wait on a condition, never on a fixed time; when polling, the interval only sets the
   pace, the condition ends the loop.
+- When the final state can equal the initial one, change the initial state before acting
+  (for example, clear the old error before sending again); otherwise a read that sees the
+  old state passes as if the action worked.
 
 ## Diagnosing errors
 
@@ -99,7 +102,9 @@ reason, and prevention.
 ## Git and pull requests
 
 - Conventional Commits; atomic commits.
-- One open pull request at a time; finished work waits in a local commit.
+- One open pull request at a time; finished work waits in a local commit. Why: the ruleset
+  requires an up-to-date branch, so each merge makes every other open pull request update
+  its branch and run CI again.
 - Before opening the pull request, `mission:reviewer` reviews the diff against the issue and
   `REVIEW.md`; fix valid findings and record dismissed ones with the reason.
 - Only the user merges, with `/mission:ship-pr`; never `--admin`.
