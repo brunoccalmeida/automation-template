@@ -24,3 +24,4 @@ An accepted record is never rewritten. A decision that changes gets a new record
 | [0016](0016-dependabot-for-the-pinned-ci-tools.md) | Dependabot for the pinned CI tools: `uv` for Copier, `npm` for the CLI with a test on `allowScripts`, the `.jinja` pins stay manual | Accepted; partly superseded by 0017 |
 | [0017](0017-pinned-ci-tools-outside-dot-github.md) | The pinned CI tools live outside `.github/`, where Dependabot cannot open pull requests for them | Accepted |
 | [0018](0018-business-rules-document-in-the-generated-project.md) | A business rules document in the generated project, named by path in `CLAUDE.md`; no new reviewer checks without a measured gap | Accepted |
+| [0019](0019-domain-skills-in-a-plugin-of-their-own.md) | A domain skill ships in a plugin of its own, which the template does not enable: `supabase-audit` | Accepted |
