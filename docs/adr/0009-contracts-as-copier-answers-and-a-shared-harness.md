@@ -1,6 +1,6 @@
 # 9. Contracts as Copier answers, the marketplace in the core, and this repository on its own core
 
-- **Status:** Accepted; partly superseded by [ADR 0012](0012-github-files-rendered-by-the-core.md) (`main_branch` and `gate` have defaults)
+- **Status:** Accepted; partly superseded by [ADR 0012](0012-github-files-rendered-by-the-core.md) (`main_branch` and `gate` have defaults) and by [ADR 0019](0019-domain-skills-in-a-plugin-of-their-own.md) (only `mission` is enabled, so a new plugin no longer breaks the settings test)
 - **Date:** 2026-11-26
 
 ## Context

@@ -5,7 +5,7 @@
 
 ## Context
 
-supabase-app-hardening evaluated a skill for writing up and rating the findings of a Supabase configuration review and kept it ([supabase-app-hardening#35](https://github.com/brunoccalmeida/supabase-app-hardening/issues/35), record in [supabase-app-hardening#70](https://github.com/brunoccalmeida/supabase-app-hardening/pull/70)). It lived only in `~/.claude/skills/` on one machine, with no version control (#119). The documented way to share a skill across repositories is a plugin ([Skills](https://code.claude.com/docs/en/skills.md), "Share skills"). This marketplace had one plugin, `mission`, which every generated project enables and which names no stack ([ADR 0003](0003-stack-agnostic-core-defines-contracts.md)).
+supabase-app-hardening evaluated a skill for writing up and rating the findings of a Supabase configuration review and kept it ([supabase-app-hardening#35](https://github.com/brunoccalmeida/supabase-app-hardening/issues/35), record in [supabase-app-hardening#70](https://github.com/brunoccalmeida/supabase-app-hardening/pull/70)). It lived only in `~/.claude/skills/` on one machine, with no version control (#119). The documented way to share a skill across repositories is a plugin ([Skills](https://code.claude.com/docs/en/skills.md), "Share skills"). This marketplace had one plugin, `mission`, which every generated project enables and which names no stack ([ADR 0003](0003-stack-agnostic-core-defines-contracts.md)). [ADR 0009](0009-contracts-as-copier-answers-and-a-shared-harness.md), decision 3, had the template's settings test enable every plugin of the marketplace, "so ... a new plugin breaks it"; this record replaces that part.
 
 Facts that shaped the decision (read 2026-11-29):
 
