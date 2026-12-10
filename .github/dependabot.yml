@@ -10,8 +10,12 @@
 # (core-checks.yml, workflow-audit) flags fewer.
 version: 2
 updates:
+  # The template's copies of the root workflows are bumped with them (ADR 0020):
+  # "/" reads .github/workflows, any other directory is read as is, its *.yml
+  # and *.yaml only (dependabot-core, github_actions file_fetcher.rb), so
+  # template/.github/workflows/ci.yml.jinja is bumped by hand
   - package-ecosystem: "github-actions"
-    directory: "/"
+    directories: ["/", "/template/.github/workflows"]
     schedule:
       interval: "weekly"
     cooldown:
@@ -20,9 +24,14 @@ updates:
       prefix: "ci"
       include: "scope"
     groups:
-      # Low risk and reviewed together: one PR for all actions
+      # One PR per action, bumping it in every directory: without group-by
+      # Dependabot opens one PR per directory, and each fails the template
+      # parity test (tests/test_template.py). Version updates only: a
+      # security update still comes per directory (Dependabot options
+      # reference, group-by)
       github-actions:
         patterns: ["*"]
+        group-by: dependency-name
 
   # The pinned CI tools (tools/; tests/test_ci_tools.py requires an
   # entry for each one). Copier's requirements.txt is compiled by uv with

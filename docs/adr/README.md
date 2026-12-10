@@ -21,7 +21,8 @@ An accepted record is never rewritten. A decision that changes gets a new record
 | [0013](0013-new-project-applies-the-github-settings-with-a-shared-script.md) | `/new-project` applies the GitHub settings with a shared script | Accepted |
 | [0014](0014-ts-playwright-pack-walking-skeleton.md) | The `ts-playwright` pack as a walking skeleton chosen by an answer | Accepted |
 | [0015](0015-ts-playwright-pack-hardening.md) | Hardening of the `ts-playwright` pack: OSV audit, ignore sentinel, compact agent output, report as an artifact | Accepted |
-| [0016](0016-dependabot-for-the-pinned-ci-tools.md) | Dependabot for the pinned CI tools: `uv` for Copier, `npm` for the CLI with a test on `allowScripts`, the `.jinja` pins stay manual | Accepted; partly superseded by 0017 |
+| [0016](0016-dependabot-for-the-pinned-ci-tools.md) | Dependabot for the pinned CI tools: `uv` for Copier, `npm` for the CLI with a test on `allowScripts`, the `.jinja` pins stay manual | Accepted; partly superseded by 0017, 0020 |
 | [0017](0017-pinned-ci-tools-outside-dot-github.md) | The pinned CI tools live outside `.github/`, where Dependabot cannot open pull requests for them | Accepted |
 | [0018](0018-business-rules-document-in-the-generated-project.md) | A business rules document in the generated project, named by path in `CLAUDE.md`; no new reviewer checks without a measured gap | Accepted |
 | [0019](0019-domain-skills-in-a-plugin-of-their-own.md) | A domain skill ships in a plugin of its own, which the template does not enable: `supabase-audit` | Accepted |
+| [0020](0020-dependabot-bumps-the-template-workflow-copies.md) | Dependabot bumps the template's `.yml` workflow copies with the root ones (`directories`, `group-by: dependency-name`); the `.jinja` pins stay manual | Accepted |
