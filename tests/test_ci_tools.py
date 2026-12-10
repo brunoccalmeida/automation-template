@@ -61,8 +61,9 @@ class DependabotTest(unittest.TestCase):
         # unauthorized changes", #82)
         config = DEPENDABOT.read_text(encoding="utf-8")
         entries = re.findall(
-            r'package-ecosystem:\s*"([^"]+)"\s*\n\s*director(?:y|ies):\s*(\S.*)$', config, re.MULTILINE
+            r'package-ecosystem:\s*"([^"]+)"[ \t]*\n[ \t]*director(?:y|ies):[ \t]*(\S.*)$', config, re.MULTILINE
         )
+        entries = [(ecosystem, value) for ecosystem, value in entries if re.fullmatch(r'"[^"]*"|\[\s*"[^"]*"(\s*,\s*"[^"]*")*\s*\]', value.strip())]
         declared = len(re.findall(r"^\s*- package-ecosystem:", config, re.MULTILINE))
         self.assertEqual(
             len(entries),
