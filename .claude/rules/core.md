@@ -76,8 +76,9 @@ conversation. Handoff never waits for the user to ask; only the merge does.
 - A pipe returns the last command's exit status and `;` runs the next command after a
   failure, so both let a failed step pass as done (`masked-exit-code`). When a later step
   depends on a command succeeding, chain it with `&&` (in a shell without `&&`, such as
-  Windows PowerShell: `; if ($?) { ... }`) and do not pipe it into a filter: send its
-  output to a file, check its status, then filter the file.
+  Windows PowerShell, after a native command: `; if ($LASTEXITCODE -eq 0) { ... }`) and
+  do not pipe it into a filter: send its output to a file, check its status, then filter
+  the file.
 - Use a subagent only for parallel independent work, verbose output (wide searches,
   documentation, logs), or an independent review; it does not give a better answer.
   Decisions and diagnosis stay in the main session.
