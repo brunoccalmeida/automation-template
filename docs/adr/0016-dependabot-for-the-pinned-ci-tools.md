@@ -1,6 +1,6 @@
 # 16. Dependabot for the pinned CI tools
 
-- **Status:** Accepted; partly superseded by [ADR 0017](0017-pinned-ci-tools-outside-dot-github.md) (the tools move from `.github/tools/` to `tools/`)
+- **Status:** Accepted; partly superseded by [ADR 0017](0017-pinned-ci-tools-outside-dot-github.md) (the tools move from `.github/tools/` to `tools/`) and by [ADR 0020](0020-dependabot-bumps-the-template-workflow-copies.md) (Dependabot bumps the template's `.yml` workflow copies; decision 4 holds for the `.jinja` ones)
 - **Date:** 2026-11-26
 
 ## Context

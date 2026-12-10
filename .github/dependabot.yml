@@ -10,7 +10,7 @@
 # (core-checks.yml, workflow-audit) flags fewer.
 version: 2
 updates:
-  # The template's copies of the root workflows are bumped with them (#149):
+  # The template's copies of the root workflows are bumped with them (ADR 0020):
   # "/" reads .github/workflows, any other directory is read as is, its *.yml
   # and *.yaml only (dependabot-core, github_actions file_fetcher.rb), so
   # template/.github/workflows/ci.yml.jinja is bumped by hand
