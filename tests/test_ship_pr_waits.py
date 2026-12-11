@@ -32,10 +32,11 @@ MONITOR_CAP_SECONDS = 1800
 POLL_MARGIN_SECONDS = 20
 FENCE = re.compile(r"^[ \t]*```sh\n(.*?)^[ \t]*```", re.DOTALL | re.MULTILINE)
 PRELUDE = """\
-sleep() { SECONDS=$((SECONDS + 1000)); }
+sleep() { echo slept >&2; SECONDS=$((SECONDS + ${FAKE_SLEEP_STEP:-1000})); }
 gh() {
   case "$*" in
-    *headRefOid*) echo "$FAKE_HEAD" ;;
+    *state,headRefOid*) echo "$FAKE_PR" ;;
+    *reactions*) echo "$FAKE_ACK" ;;
     *comments*) printf '%s' "$FAKE_REPLY" ;;
     *check-runs*) echo "$FAKE_RESULT" ;;
     *state,autoMergeRequest*) echo "$FAKE_STATE" ;;
@@ -67,7 +68,7 @@ def _run(loop: str, **fake: str) -> subprocess.CompletedProcess:
         loop.replace("<n>", "42")
         .replace("<sha>", "abc123")
         .replace("<gate>", "ci-passed")
-        .replace("<last-comment-id>", "7")
+        .replace("<command-comment-id>", "7")
     )
     env = {**os.environ, **{f"FAKE_{key.upper()}": value for key, value in fake.items()}}
     return subprocess.run(
@@ -95,14 +96,30 @@ class WaitLoopTest(unittest.TestCase):
         self.assert_line(result, "timeout: OPEN true ci-passed=pending")
 
     def test_dependabot_wait_prints_its_final_line_on_stdout(self) -> None:
-        result = _run(DEPENDABOT_LOOP, head="def456", reply="")
+        result = _run(DEPENDABOT_LOOP, pr="OPEN def456", reply="", ack="1")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assert_line(result, "final: head=def456 reply=")
+        self.assert_line(result, "final: pr=OPEN def456 ack=1 reply=")
 
     def test_dependabot_wait_prints_its_timeout_on_stdout(self) -> None:
-        result = _run(DEPENDABOT_LOOP, head="abc123", reply="")
+        # Acknowledged, but the head, the state and the comments never change
+        result = _run(DEPENDABOT_LOOP, pr="OPEN abc123", reply="", ack="1")
         self.assertEqual(result.returncode, 1, result.stderr)
-        self.assert_line(result, "timeout: head=abc123")
+        self.assert_line(result, "timeout: pr=OPEN abc123 ack=1")
+
+    def test_dependabot_wait_ends_when_the_pr_is_closed(self) -> None:
+        # #148: Dependabot closed the PR as superseded and opened another one
+        result = _run(DEPENDABOT_LOOP, pr="CLOSED abc123", reply="", ack="1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assert_line(result, "final: pr=CLOSED abc123 ack=1 reply=")
+
+    def test_dependabot_wait_ends_when_the_command_is_not_acknowledged(self) -> None:
+        # #139: no thumbs-up from Dependabot once the acknowledgement window passed
+        # Before it, no reaction yet is normal: each 100 s sleep stays in the
+        # window until the third one reaches 300 s
+        result = _run(DEPENDABOT_LOOP, pr="OPEN abc123", reply="", ack="0", sleep_step="100")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assert_line(result, "final: pr=OPEN abc123 ack=0 reply=")
+        self.assertEqual(result.stderr.splitlines().count("slept"), 3, result.stderr)
 
     def test_deadlines_end_before_the_monitor_cap(self) -> None:
         # The deadline is checked before each sleep, so the timeout line
