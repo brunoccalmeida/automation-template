@@ -32,7 +32,7 @@ MONITOR_CAP_SECONDS = 1800
 POLL_MARGIN_SECONDS = 20
 FENCE = re.compile(r"^[ \t]*```sh\n(.*?)^[ \t]*```", re.DOTALL | re.MULTILINE)
 PRELUDE = """\
-sleep() { SECONDS=$((SECONDS + 1000)); }
+sleep() { echo slept >&2; SECONDS=$((SECONDS + ${FAKE_SLEEP_STEP:-1000})); }
 gh() {
   case "$*" in
     *state,headRefOid*) echo "$FAKE_PR" ;;
@@ -114,9 +114,12 @@ class WaitLoopTest(unittest.TestCase):
 
     def test_dependabot_wait_ends_when_the_command_is_not_acknowledged(self) -> None:
         # #139: no thumbs-up from Dependabot once the acknowledgement window passed
-        result = _run(DEPENDABOT_LOOP, pr="OPEN abc123", reply="", ack="0")
+        # Before it, no reaction yet is normal: each 100 s sleep stays in the
+        # window until the third one reaches 300 s
+        result = _run(DEPENDABOT_LOOP, pr="OPEN abc123", reply="", ack="0", sleep_step="100")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assert_line(result, "final: pr=OPEN abc123 ack=0 reply=")
+        self.assertEqual(result.stderr.splitlines().count("slept"), 3, result.stderr)
 
     def test_deadlines_end_before_the_monitor_cap(self) -> None:
         # The deadline is checked before each sleep, so the timeout line
