@@ -26,3 +26,4 @@ An accepted record is never rewritten. A decision that changes gets a new record
 | [0018](0018-business-rules-document-in-the-generated-project.md) | A business rules document in the generated project, named by path in `CLAUDE.md`; no new reviewer checks without a measured gap | Accepted |
 | [0019](0019-domain-skills-in-a-plugin-of-their-own.md) | A domain skill ships in a plugin of its own, which the template does not enable: `supabase-audit` | Accepted |
 | [0020](0020-dependabot-bumps-the-template-workflow-copies.md) | Dependabot bumps the template's `.yml` workflow copies with the root ones (`directories`, `group-by: dependency-name`); the `.jinja` pins stay manual | Accepted |
+| [0021](0021-no-skill-in-the-reviewer.md) | The reviewer loads no skill; its knowledge comes from `CLAUDE.md`, `REVIEW.md` and `docs/BUSINESS.md`, until a measured gap needs one | Accepted |
