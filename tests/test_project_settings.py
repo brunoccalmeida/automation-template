@@ -170,5 +170,86 @@ class SessionStartHookTest(unittest.TestCase):
         self.assertNotRegex(result.stdout, r"Open issues:\s*none")
 
 
+# gh api's --jq output as the hook asks for it: the GHSA ID, a tab, then the
+# line to show
+TRACKED_ALERT = "GHSA-aaaa-bbbb-cccc\talert 3 high lodash (runtime) GHSA-aaaa-bbbb-cccc https://github.com/o/r/security/dependabot/3"
+UNTRACKED_ALERT = "GHSA-67mh-4wv8-2f99\talert 15 moderate esbuild (development) GHSA-67mh-4wv8-2f99 https://github.com/o/r/security/dependabot/15"
+ALERTS_TITLE = "Open Dependabot alerts no open issue cites"
+HOOK_OUTPUT_CAP = 10_000
+
+
+class SessionStartAlertsTest(SessionStartHookTest):
+    """Dependabot alerts no open issue tracks (#141): GitHub notifies only for
+    critical and high alerts, so a moderate one can stay open unseen."""
+
+    def _fake_api(self, alerts: str, issues: str) -> None:
+        """A gh whose `api` call prints alerts or issues as --jq would."""
+        self._fake_gh(
+            'case "$*" in\n'
+            f"*dependabot/alerts*) {alerts} ;;\n"
+            f"*/issues*) {issues} ;;\n"
+            "esac\n"
+        )
+
+    def _alerts_section(self, stdout: str) -> str:
+        self.assertIn(ALERTS_TITLE, stdout)
+        return stdout[stdout.index(ALERTS_TITLE):]
+
+    def test_lists_an_alert_no_open_issue_cites(self) -> None:
+        self._fake_api(
+            f"printf '%s\\n' '{TRACKED_ALERT}' '{UNTRACKED_ALERT}'",
+            "printf '%s\\n' 'Bump lodash' 'Fixes GHSA-aaaa-bbbb-cccc.'",
+        )
+        result = self._run()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        section = self._alerts_section(result.stdout)
+        self.assertIn(UNTRACKED_ALERT.split("\t")[1], section)
+        self.assertNotIn("lodash", section)
+
+    def test_says_none_when_every_alert_is_tracked(self) -> None:
+        self._fake_api(f"printf '%s\\n' '{TRACKED_ALERT}'", "printf '%s\\n' 'Fixes GHSA-aaaa-bbbb-cccc.'")
+        result = self._run()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertRegex(self._alerts_section(result.stdout), r"^[^\n]*:\s*none")
+
+    def test_says_none_with_no_open_alert(self) -> None:
+        self._fake_api("exit 0", "exit 0")
+        result = self._run()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertRegex(self._alerts_section(result.stdout), r"^[^\n]*:\s*none")
+
+    def test_names_the_cause_when_the_alerts_are_unreadable(self) -> None:
+        # Alerts turned off, or a token without security_events or
+        # public_repo, must not read as "none"
+        self._fake_api('echo "gh: Dependabot alerts are disabled for this repository. (HTTP 403)" >&2; exit 1', "exit 0")
+        result = self._run()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        section = self._alerts_section(result.stdout)
+        self.assertIn("unavailable", section)
+        self.assertIn("HTTP 403", section)
+        self.assertNotRegex(section, r"^[^\n]*:\s*none")
+
+    def test_names_the_cause_when_the_issues_are_unreadable(self) -> None:
+        # Without the issues no alert can be called tracked
+        self._fake_api(f"printf '%s\\n' '{TRACKED_ALERT}'", 'echo "gh: Bad credentials (HTTP 401)" >&2; exit 1')
+        result = self._run()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        section = self._alerts_section(result.stdout)
+        self.assertIn("unavailable", section)
+        self.assertIn("HTTP 401", section)
+        self.assertNotRegex(section, r"^[^\n]*:\s*none")
+
+    def test_stays_within_the_hook_output_cap_with_many_alerts(self) -> None:
+        # SessionStart output past 10,000 characters is cut (Hooks reference)
+        alert = UNTRACKED_ALERT.replace("15", "$i")
+        self._fake_api(f"i=0; while [ $i -lt 500 ]; do i=$((i+1)); printf '%s\\n' \"{alert}\"; done", "exit 0")
+        result = self._run()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertLess(len(result.stdout), HOOK_OUTPUT_CAP)
+        section = self._alerts_section(result.stdout)
+        self.assertIn("alert 1 moderate", section)
+        self.assertIn("500", section)
+
+
 if __name__ == "__main__":
     unittest.main()
