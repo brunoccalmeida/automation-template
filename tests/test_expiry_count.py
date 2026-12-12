@@ -33,7 +33,8 @@ def expiry_pattern() -> re.Pattern:
 
 class ExpiryPatternTest(unittest.TestCase):
     def counted(self, body: str) -> list:
-        return [" ".join(match) for match in expiry_pattern().findall(body)]
+        # Like the query's map(values): a group the match did not use is dropped
+        return [" ".join(group for group in match if group) for match in expiry_pattern().findall(body)]
 
     def test_counts_plain_names(self) -> None:
         body = "- Fixed a row. class: stale-sibling; action: none: one-off\n- dismissed: scope-gap: why\n"
@@ -45,6 +46,29 @@ class ExpiryPatternTest(unittest.TestCase):
         body = "- Fixed a row. class: `stale-sibling`; action: none\n- dismissed: `scope-gap`: why\n"
 
         self.assertEqual(self.counted(body), ["class stale-sibling", "dismissed scope-gap"])
+
+    def test_counts_a_dismissed_entry_in_a_code_span(self) -> None:
+        # The form of #106's self-check list
+        body = "- **Self-check:**\n  - `dismissed: stale-sibling`: ADR 0013 still cites it; kept.\n"
+
+        self.assertEqual(self.counted(body), ["dismissed stale-sibling"])
+
+    def test_counts_a_reclassified_name(self) -> None:
+        body = "- Fixed a row. class: text-defect (recorded as typo, reclassified in #167); action: none\n"
+
+        self.assertEqual(self.counted(body), ["class text-defect"])
+
+    def test_ignores_prose_that_quotes_a_class_entry(self) -> None:
+        # #150's note about another record (issue #170)
+        body = "- Out of the scope: one of the last 15 merged pull requests records `class: typo`, which is not a class.\n"
+
+        self.assertEqual(self.counted(body), [])
+
+    def test_ignores_prose_that_uses_the_word_dismissed(self) -> None:
+        # #169's decision text (issue #170)
+        body = "- Alternative dismissed: keep writing clean results with a new tag.\n"
+
+        self.assertEqual(self.counted(body), [])
 
     def test_ignores_the_words_without_a_colon(self) -> None:
         body = "The class of this error is new, and nothing was dismissed here.\n"
