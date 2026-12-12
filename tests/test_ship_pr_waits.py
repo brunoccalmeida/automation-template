@@ -3,8 +3,9 @@
 A backgrounded wait once ended with exit code 0 after one poll and no
 output, while the PR was still waiting on CI. The skill now counts a wait
 as finished only on a printed result line, so every way the loop ends on
-its own (a final state or its deadline) must print one on stdout: under
-the Monitor tool only stdout lines become notifications. The ``timeout``
+its own (a final state, a stalled auto-merge or its deadline) must print
+one on stdout: under the Monitor tool only stdout lines become
+notifications. The ``timeout``
 line, printed one sleep and one poll after the loop's own deadline, must
 also come before Monitor's 30-minute cap, or the monitor kills the loop
 first and the line is never printed.
@@ -39,7 +40,7 @@ gh() {
     *reactions*) echo "$FAKE_ACK" ;;
     *comments*) printf '%s' "$FAKE_REPLY" ;;
     *check-runs*) echo "$FAKE_RESULT" ;;
-    *state,autoMergeRequest*) echo "$FAKE_STATE" ;;
+    *state,autoMergeRequest,mergeStateStatus*) echo "$FAKE_STATE" ;;
     *) echo "unexpected gh call: $*" >&2; return 1 ;;
   esac
 }
@@ -86,14 +87,29 @@ class WaitLoopTest(unittest.TestCase):
         self.assertIn(expected, result.stdout.splitlines(), f"stdout={result.stdout!r} stderr={result.stderr!r}")
 
     def test_merge_wait_prints_its_final_line_on_stdout(self) -> None:
-        result = _run(MERGE_LOOP, state="MERGED true", result="success")
+        result = _run(MERGE_LOOP, state="MERGED true CLEAN", result="success")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assert_line(result, "final: MERGED true ci-passed=success")
+        self.assert_line(result, "final: MERGED true CLEAN ci-passed=success")
 
     def test_merge_wait_prints_its_timeout_on_stdout(self) -> None:
-        result = _run(MERGE_LOOP, state="OPEN true", result="pending")
+        result = _run(MERGE_LOOP, state="OPEN true BLOCKED", result="pending")
         self.assertEqual(result.returncode, 1, result.stderr)
-        self.assert_line(result, "timeout: OPEN true ci-passed=pending")
+        self.assert_line(result, "timeout: OPEN true BLOCKED ci-passed=pending")
+
+    def test_merge_wait_ends_when_auto_merge_stalls(self) -> None:
+        # #140: the gate is green and the PR CLEAN, yet auto-merge never fires
+        # Before the grace period passes this is normal: each 100 s sleep
+        # stays in it until the third one reaches 300 s
+        result = _run(MERGE_LOOP, state="OPEN true CLEAN", result="success", sleep_step="100")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assert_line(result, "stalled: OPEN true CLEAN ci-passed=success")
+        self.assertEqual(result.stderr.splitlines().count("slept"), 3, result.stderr)
+
+    def test_merge_wait_does_not_stall_while_the_pr_is_not_clean(self) -> None:
+        # A green gate with another requirement pending (BLOCKED) is still a wait
+        result = _run(MERGE_LOOP, state="OPEN true BLOCKED", result="success")
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assert_line(result, "timeout: OPEN true BLOCKED ci-passed=success")
 
     def test_dependabot_wait_prints_its_final_line_on_stdout(self) -> None:
         result = _run(DEPENDABOT_LOOP, pr="OPEN def456", reply="", ack="1")
