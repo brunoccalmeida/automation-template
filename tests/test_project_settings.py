@@ -186,7 +186,7 @@ class SessionStartAlertsTest(SessionStartHookTest):
         """A gh whose `api` call prints alerts or issues as --jq would."""
         self._fake_gh(
             'case "$*" in\n'
-            f"*dependabot/alerts*) {alerts} ;;\n"
+            f"*dependabot/alerts?state=open*) {alerts} ;;\n"
             f"*/issues*) {issues} ;;\n"
             "esac\n"
         )
