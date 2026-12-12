@@ -124,9 +124,11 @@ jobs:
     permissions:
       contents: read
     # template/ links resolve only after rendering; test_template.py checks
-    # them in the generated project
+    # them in the generated project. The eval plugin's copy of the
+    # flaky-triage skill is byte-identical to the template's (test_template.py),
+    # so its links resolve only there too (test_repository_docs.py skips it)
     with:
-      docs-pathspecs: ':(exclude)template'
+      docs-pathspecs: ':(exclude)template :(exclude)evals/flaky-triage/skills/flaky-triage/SKILL.md'
 
   # The single required check of the ruleset on main (contract `gate`).
   # Requiring each job by name would mean editing the ruleset whenever a job

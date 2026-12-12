@@ -72,6 +72,8 @@ MISSION_FORM = ".github/ISSUE_TEMPLATE/1-mission.yml"
 PR_TEMPLATE = ".github/pull_request_template.md"
 NEW_PROJECT_SKILL = ".claude/skills/new-project/SKILL.md"
 SETTINGS_SCRIPT = ".github/scripts/apply-github-settings.sh"
+FLAKY_TRIAGE_SKILL = ".claude/skills/flaky-triage/SKILL.md"
+FLAKY_TRIAGE_EVAL_SKILL = "evals/flaky-triage/skills/flaky-triage/SKILL.md"
 # zizmor's dependabot-cooldown audit flags fewer days by default (zizmor
 # docs, "Audit Rules", dependabot-cooldown)
 MIN_COOLDOWN_DAYS = 7
@@ -411,6 +413,29 @@ class GeneratedProjectTest(unittest.TestCase):
         self.assertIn("disable-model-invocation: true", frontmatter)
         self.assertIn(f"sh {SETTINGS_SCRIPT}", "\n".join(lines))
         self.assertTrue((self.project / SETTINGS_SCRIPT).is_file(), f"{SETTINGS_SCRIPT} not rendered")
+
+    def test_flaky_triage_skill_loads_on_its_own_and_applies_the_policy(self) -> None:
+        # The policy's steps were missed mid-session (#116): the skill puts
+        # them in reach when a test fails, so Claude must be able to load it
+        # unasked, and it applies docs/FLAKY_TESTS.md instead of restating it
+        # (Skills: "Claude can load it automatically when relevant")
+        skill = self.project / FLAKY_TRIAGE_SKILL
+        self.assertTrue(skill.is_file(), f"{FLAKY_TRIAGE_SKILL} not rendered")
+        lines = skill.read_text(encoding="utf-8").splitlines()
+        frontmatter = lines[1 : lines.index("---", 1)]
+        self.assertIn("name: flaky-triage", frontmatter)
+        self.assertNotIn("disable-model-invocation: true", frontmatter)
+        self.assertIn("../../../docs/FLAKY_TESTS.md", "\n".join(lines))
+
+    def test_flaky_triage_eval_plugin_carries_the_shipped_skill(self) -> None:
+        # Eval runs load no project skill, only the plugin under test
+        # (Plugin evals, "How runs are isolated"), so the trigger suite wraps
+        # a copy of the skill in a plugin; the copy must be the shipped text
+        self.assertEqual(
+            (TEMPLATE_ROOT / FLAKY_TRIAGE_EVAL_SKILL).read_text(encoding="utf-8"),
+            (self.project / FLAKY_TRIAGE_SKILL).read_text(encoding="utf-8"),
+            f"{FLAKY_TRIAGE_EVAL_SKILL} differs from the shipped {FLAKY_TRIAGE_SKILL}",
+        )
 
     def test_core_names_no_stack(self) -> None:
         pattern = re.compile(r"\b(" + "|".join(map(re.escape, STACK_TERMS)) + r")\b", re.IGNORECASE)
