@@ -9,9 +9,13 @@ that decides whether a guard expires: the retrospective of issue #166
 
 No ``jq`` is installed where the suite runs, and the query reads live pull
 requests, so the test takes the pattern from the skill and runs it with
-Python's ``re``. The pattern uses only literals, alternation, an optional
-character and a character class, which ``re`` and the Go ``regexp`` behind
-``gh --jq`` read the same way.
+Python's ``re``. The pattern uses literals, alternation, ``?``, ``*``,
+character classes (one negated), a non-capturing group, ``^`` and the
+``(?m)`` flag that makes ``^`` match at each line start; ``re``
+(https://docs.python.org/3/library/re.html) and the Go ``regexp`` behind
+``gh --jq`` (https://pkg.go.dev/regexp/syntax) define each of them the same
+way. The query drops the groups of the branch that did not match with
+``map(values)``; ``counted`` drops them the same way.
 
 Run: python3 -m unittest discover -s tests -v
 """
