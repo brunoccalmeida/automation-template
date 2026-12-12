@@ -86,9 +86,10 @@ With 3 runs per case, a change as good as the baseline is adopted 7% of the time
 | --- | --- | --- | --- | --- |
 | English prompt adopted (#48) | 12/12 vs 12/12; 5/6 vs 5/6 (baseline counts from the table below; the #48 per-run verdicts were read from its local, unversioned `results/`) | −0.242 | −0.420 | **Inconclusive**, not adopted on the measurement |
 | `reviewer.md` unchanged (#110, #118) | No changed arm: the planted defects were found in every run, so there was no gap to close | | | **Holds**: the rule decides between two arms and there was one |
+| Business rules document added to the generated project (#118, [ADR 0018](../../../docs/adr/0018-business-rules-document-in-the-generated-project.md)) | `business-rule-breach` with `docs/BUSINESS.md` 3/3 vs the control without it 0/3 | +0.206 (upper +1.0) | | **Holds**: not a reviewer change, so the margin does not apply, but the whole interval lies above 0: the document makes the difference even at 3 runs |
 
 - **The translation does not stand on the measurement.** It still stands: `core.md` requires the code in English, and the measurement could not show it worse either. Nothing measured since points to a loss: the #118 suite, which ran the same `reviewer.md` 4 days later, gave the same counts on the 6 cases they share (12/12; 5/6), the expected result when nothing changed.
-- **Run numbers in the #48 section were corrected** from 2 to 3, as the stored results number them from 1. The baseline's run numbers could not be checked: `results/` is not versioned, and the local copy no longer holds the baseline's or #118's runs.
+- **Run numbers in the #48 section were corrected** from 2 to 3: both failing runs are the third entry, and the latest started, of their case in the stored results. The baseline's run numbers could not be checked: `results/` is not versioned, and the local copy no longer holds the baseline's or #118's runs.
 
 ### Graders were seen failing (review)
 
