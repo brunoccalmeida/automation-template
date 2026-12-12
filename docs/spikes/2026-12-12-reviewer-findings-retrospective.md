@@ -95,7 +95,7 @@ The fixed findings are not only wording. Examples of defects in behaviour, each 
 - uat#151: `git push origin master --no-verify` escaped the agent's deny rule.
 - kit#41: the adapting guide let the nightly run send a client's credentials to the demo site.
 
-**Before and after the self-check.** Format B has no self-check and format A has it, so the fixed entries per review can be set side by side: template 2.1 then 2.3, kit 1.8 then 2.6, supabase 4.8 then 2.6, all three 2.5 then 2.3. The missions differ between the two periods (the 14 format-B reviews of supabase are the first missions of an audit), so this is not a measured effect. What it does show is that the reviewer kept finding about as much after the author started checking first.
+**Before and after the self-check.** Format B has no self-check and format A has it, so the fixed entries per review can be set side by side: template 2.1 then 2.3, kit 1.8 then 2.6, supabase 4.8 then 2.6, and the three together 2.5 (178 in 70 reviews) then 2.5 (213 in 86). The missions differ between the two periods (the 14 format-B reviews of supabase are the first missions of an audit), so this is not a measured effect. What it does show is that the reviewer kept finding about as much after the author started checking first.
 
 ### 3. By class (format A only)
 
