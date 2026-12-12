@@ -30,7 +30,8 @@ list() {
 # public repository: https://docs.github.com/en/rest/dependabot/alerts
 # The issues endpoint also returns pull requests, which carry a pull_request
 # key: https://docs.github.com/en/rest/issues/issues
-# With --paginate, gh applies --jq to each page, so the pages' lines join.
+# With --paginate, gh 2.83.1 was seen applying --jq to each page (its manual
+# does not say), so the pages' lines join.
 untracked_alerts() {
   title="Open Dependabot alerts no open issue cites by GHSA ID"
   shown_max=20
