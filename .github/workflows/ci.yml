@@ -126,7 +126,8 @@ jobs:
     # template/ links resolve only after rendering; test_template.py checks
     # them in the generated project. The eval plugin's copy of the
     # flaky-triage skill is byte-identical to the template's (test_template.py),
-    # so its links resolve only there too (test_repository_docs.py skips it)
+    # so its links resolve only there too (test_repository_docs.py skips it).
+    # test_repository_docs.py fails unless these excludes match its own (#175).
     with:
       docs-pathspecs: ':(exclude)template :(exclude)evals/flaky-triage/skills/flaky-triage/SKILL.md'
 
