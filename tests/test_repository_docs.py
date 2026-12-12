@@ -5,7 +5,9 @@ a relative link left pointing at a moved path (#83) and a table row split
 by a stray line break (#73), or a path-scoped rule whose patterns no longer
 match a file, so it never loads (#100). template/ is left out: its links
 resolve only after rendering, and test_template.py checks them in the
-generated project.
+generated project. So is the eval plugin's copy of a template skill
+(evals/flaky-triage/skills/): test_template.py keeps it identical to the
+template's file, whose links it checks in the generated project.
 """
 
 import re
@@ -26,6 +28,8 @@ RULES = ROOT / ".claude" / "rules"
 FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
 # Patterns a template-owned rule lists for files only some projects have
 OPTIONAL_PATTERNS = {"AGENTS.md"}
+# Byte-identical copies of template files (test_template.py enforces it)
+TEMPLATE_COPIES = {"evals/flaky-triage/skills/flaky-triage/SKILL.md"}
 
 
 def _tracked(*patterns: str) -> list[str]:
@@ -35,7 +39,7 @@ def _tracked(*patterns: str) -> list[str]:
 
 
 def _documents() -> list[Path]:
-    return [ROOT / name for name in _tracked("*.md") if not name.startswith("template/")]
+    return [ROOT / name for name in _tracked("*.md") if not name.startswith("template/") and name not in TEMPLATE_COPIES]
 
 
 def _rule_paths(rule: Path) -> list[str]:

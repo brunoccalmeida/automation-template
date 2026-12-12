@@ -27,3 +27,4 @@ An accepted record is never rewritten. A decision that changes gets a new record
 | [0019](0019-domain-skills-in-a-plugin-of-their-own.md) | A domain skill ships in a plugin of its own, which the template does not enable: `supabase-audit` | Accepted |
 | [0020](0020-dependabot-bumps-the-template-workflow-copies.md) | Dependabot bumps the template's `.yml` workflow copies with the root ones (`directories`, `group-by: dependency-name`); the `.jinja` pins stay manual | Accepted |
 | [0021](0021-no-skill-in-the-reviewer.md) | The reviewer loads no skill; its knowledge comes from `CLAUDE.md`, `REVIEW.md` and `docs/BUSINESS.md`, until a measured gap needs one | Accepted |
+| [0022](0022-flaky-triage-skill-ships-with-the-policy.md) | The `flaky-triage` skill ships in the template, next to the flaky policy it applies; no gate, and its trigger suite runs on an eval-only plugin | Accepted |
