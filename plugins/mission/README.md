@@ -142,7 +142,7 @@ A new error that is a form of an existing class takes that class's name rather t
 - `chained-command` ([#43](https://github.com/brunoccalmeida/supabase-app-hardening/pull/43)) is `masked-exit-code`: a `;` runs the next command after a failure, and a pipe returns the last command's status, so both let a failed step pass as done.
 - `config-in-code` and `missing-startup-check` ([#86](https://github.com/brunoccalmeida/supabase-app-hardening/pull/86)) are `rule-breach`: both break the same written rule in that project's `AGENTS.md`, which says that test configuration comes from environment variables checked at start-up and never from the code.
 
-Four more names were found in merged records by the [retrospective](../../docs/spikes/2026-12-12-reviewer-findings-retrospective.md) of #166, none with a proposal issue; triage in [#167](https://github.com/brunoccalmeida/automation-template/issues/167):
+Four more names were found in merged records by the [retrospective](../../docs/spikes/2026-12-12-reviewer-findings-retrospective.md) of #166; the three coined in other projects had no proposal issue. Triage in [#167](https://github.com/brunoccalmeida/automation-template/issues/167):
 
 - `autolink-reference` and `ephemeral-evidence` became rows above. Neither mechanism is in another class: the first is text that renders right and links wrong, which `text-defect` does not cover, and the second is evidence that existed when written, which `unverified-claim` does not cover.
 - `typo` ([#144](https://github.com/brunoccalmeida/automation-template/pull/144), a sentence joined to the previous one with no period) is `text-defect`, whose row already names typos and glued text.
