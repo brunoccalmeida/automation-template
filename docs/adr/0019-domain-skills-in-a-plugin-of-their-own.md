@@ -1,6 +1,6 @@
 # 19. A domain skill ships in a plugin of its own, which the template does not enable
 
-- **Status:** Accepted
+- **Status:** Accepted; partly superseded by [ADR 0023](0023-ts-playwright-pack-enables-the-typescript-language-server-plugin.md) (the generated file enables `mission` only in the core render; the `ts-playwright` pack adds `typescript-lsp`)
 - **Date:** 2026-11-29
 
 ## Context
