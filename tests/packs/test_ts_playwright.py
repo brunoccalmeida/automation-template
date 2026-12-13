@@ -464,6 +464,21 @@ class PackQuestionsTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "test type"):
                 _generate(Path(tmp) / "project", "[]")
 
+    def test_the_pack_enables_its_language_server_plugin(self) -> None:
+        # The plugin gives the agent type errors after each edit (#115); the
+        # project setting turns it on but installs neither the plugin nor the
+        # server, so the README carries both steps (Claude Code docs,
+        # "Choose an install scope" and "Code intelligence")
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp) / "project"
+            _generate(project, "[api]")
+            settings = json.loads((project / ".claude" / "settings.json").read_text(encoding="utf-8"))
+            self.assertIs(settings.get("enabledPlugins", {}).get("typescript-lsp@claude-plugins-official"), True, f"typescript-lsp not enabled: {settings.get('enabledPlugins')}")
+            readme = (project / "README.md").read_text(encoding="utf-8")
+            for step in ("npm install -g typescript-language-server typescript", "claude plugin install typescript-lsp@claude-plugins-official --scope project"):
+                with self.subTest(step=step):
+                    self.assertIn(step, readme)
+
     def test_without_a_pack_no_pack_file_is_rendered(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             project = Path(tmp) / "project"

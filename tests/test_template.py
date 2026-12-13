@@ -244,11 +244,14 @@ class GeneratedProjectTest(unittest.TestCase):
         # other fails here. Copier does not generate this repository: it is
         # the template's source, and its README and CLAUDE.md are its own.
         # Only the core's files count: a pack's files (its .gitignore) are
-        # not rendered here, and this repository has no pack
+        # not rendered here, and this repository has no pack. An adopted file
+        # the packs add to (.claude/settings.json) is a .jinja source, so its
+        # core render is the copy compared
         source = TEMPLATE_ROOT / "template"
+        names = [path.relative_to(source).as_posix() for path in source.rglob("*") if path.is_file()]
         shared = sorted(
             name
-            for name in (path.relative_to(source).as_posix() for path in source.rglob("*") if path.is_file())
+            for name in (raw.removesuffix(".jinja") if raw.removesuffix(".jinja") in ADOPTED else raw for raw in names)
             if not name.endswith(".jinja")
             and name not in PROJECT_OWNED
             and (self.project / name).is_file()
