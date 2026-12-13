@@ -30,10 +30,11 @@ Probe on 2026-12-12, Windows 11, Claude Code 2.1.327, `typescript-language-serve
 
 - **Reject until a TypeScript project adopts it.** The value is proven by the UAT with the same mechanism, and the probe proves it works for TypeScript on the generated project; waiting adds no evidence.
 - **Block on the Windows reports.** The probe does not reproduce them on the version in use; a block would wait on an event nothing signals.
-- **Enable it in the pack's README only, without the setting.** Every collaborator would have to enable it by hand; the setting enables it for everyone, and costs ~0 tokens per session.
+- **Enable it in the pack's README only, without the setting.** Every collaborator would have to enable it by hand; the setting enables it for everyone, and adds ~0 tokens at session start. The diagnostics added after each edit of a TypeScript file are a per-edit cost that was not measured; they hold only the errors the server reports for that file.
 
 ## Consequences
 
 - Each person runs two commands once per machine and clone; without them `/plugin` lists the plugin under Errors and each `LSP` tool call on a TypeScript file returns an error ([Plugin troubleshooting](https://code.claude.com/docs/en/plugins/troubleshooting.md), Tools reference); the diagnostics stop, and `npm run check` still catches the type errors.
 - [ADR 0009](0009-contracts-as-copier-answers-and-a-shared-harness.md), item 3, and [ADR 0019](0019-domain-skills-in-a-plugin-of-their-own.md), item 2, now hold for the core render: a pack may add its own plugin to the generated file.
+- An existing pack project gets the setting on its next `copier update`, but not the install steps: its README is project-owned (`_skip_if_exists`), so the project copies the two commands into it by hand.
 - If the Windows `ENOENT` returns on a later Claude Code version, the probe above is the test to repeat.

@@ -20,7 +20,7 @@ It is extracted from two existing projects, [uat-automation-framework](https://g
 
 | Pack | Status | What it adds |
 | --- | --- | --- |
-| `ts-playwright` | Available | Playwright and TypeScript with `e2e` and `api` as test types: an environment validated at startup, lint, type and format checks, an OSV vulnerability audit, the HTML report as a CI artifact and compact output for the agent ([ADR 0014](docs/adr/0014-ts-playwright-pack-walking-skeleton.md), [ADR 0015](docs/adr/0015-ts-playwright-pack-hardening.md)) |
+| `ts-playwright` | Available | Playwright and TypeScript with `e2e` and `api` as test types: an environment validated at startup, lint, type and format checks, an OSV vulnerability audit, the HTML report as a CI artifact, compact output for the agent and the `typescript-lsp` plugin, which needs `typescript-language-server` installed on each machine ([ADR 0014](docs/adr/0014-ts-playwright-pack-walking-skeleton.md), [ADR 0015](docs/adr/0015-ts-playwright-pack-hardening.md), [ADR 0023](docs/adr/0023-ts-playwright-pack-enables-the-typescript-language-server-plugin.md)) |
 | `python-behave-selenium` | Not yet available | Paused: it has a single source project, and the template takes in only what more than one source proves ([ADR 0006](docs/adr/0006-resume-copier-for-the-core-and-the-ts-pack.md), [#8](https://github.com/brunoccalmeida/automation-template/issues/8)) |
 
 The answer `none` renders the core alone, with no pack: the contracts table reads "Not set" until the project fills it in.
@@ -85,7 +85,7 @@ You need Python 3.10 or newer, Git 2.27 or newer ([Copier installation](https://
    gh variable set BASE_URL --body https://your-system-under-test.example
    ```
 
-5. Open Claude Code in the project and trust the folder: it offers the `brunoccalmeida-plugins` marketplace that `.claude/settings.json` declares, with the `mission` plugin. Then run `/new-project`, which applies the ruleset, labels, merge settings and Dependabot alerts and security updates, and reads them back. Until it runs, `main` takes direct pushes and the gate is not required. Rulesets are documented for GitHub Team and Enterprise; on GitHub Free they were seen working on a public repository, not on a private one.
+5. Open Claude Code in the project and trust the folder: it offers the `brunoccalmeida-plugins` marketplace that `.claude/settings.json` declares, with the `mission` plugin; with the `ts-playwright` pack, the file also turns on `typescript-lsp`, installed with the steps in the generated README. Then run `/new-project`, which applies the ruleset, labels, merge settings and Dependabot alerts and security updates, and reads them back. Until it runs, `main` takes direct pushes and the gate is not required. Rulesets are documented for GitHub Team and Enterprise; on GitHub Free they were seen working on a public repository, not on a private one.
 
 The project's own README has the commands of its pack. From here, each change is a mission: an issue, a branch, a pull request that merges only with the gate green.
 
