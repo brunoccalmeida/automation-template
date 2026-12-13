@@ -30,6 +30,8 @@ FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
 OPTIONAL_PATTERNS = {"AGENTS.md"}
 # Byte-identical copies of template files (test_template.py enforces it)
 TEMPLATE_COPIES = {"evals/flaky-triage/skills/flaky-triage/SKILL.md"}
+CI_WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
+DOCS_PATHSPECS = re.compile(r"^\s*docs-pathspecs:\s*'([^']*)'\s*$", re.MULTILINE)
 
 
 def _tracked(*patterns: str) -> list[str]:
@@ -135,6 +137,21 @@ class RepositoryDocsTest(unittest.TestCase):
             if pattern not in OPTIONAL_PATTERNS and not any(_glob_regex(pattern).fullmatch(name) for name in files)
         ]
         self.assertEqual(unmatched, [], "path-scoped rule patterns that match no tracked file")
+
+    def test_ci_docs_check_skips_the_same_files(self) -> None:
+        # The CI docs check gets its excludes from docs-pathspecs in ci.yml,
+        # this file from template/ and TEMPLATE_COPIES: a path added to one
+        # list only fails in CI or goes unchecked there (#175). Git expands
+        # the pathspecs as check-docs.sh does, split on spaces like the job.
+        found = DOCS_PATHSPECS.findall(CI_WORKFLOW.read_text(encoding="utf-8"))
+        self.assertEqual(len(found), 1, f"expected one docs-pathspecs line in {CI_WORKFLOW.name}, found {found}")
+        in_ci = set(_tracked("--", "*.md", *found[0].split()))
+        here = {document.relative_to(ROOT).as_posix() for document in _documents()}
+        self.assertEqual(
+            {"checked only in CI": sorted(in_ci - here), "checked only by this test": sorted(here - in_ci)},
+            {"checked only in CI": [], "checked only by this test": []},
+            "docs-pathspecs in ci.yml and template/ plus TEMPLATE_COPIES here must exclude the same files",
+        )
 
 
 if __name__ == "__main__":
