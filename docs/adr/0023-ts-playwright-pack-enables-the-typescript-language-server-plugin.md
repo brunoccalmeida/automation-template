@@ -34,6 +34,6 @@ Probe on 2026-12-12, Windows 11, Claude Code 2.1.327, `typescript-language-serve
 
 ## Consequences
 
-- Each person runs two commands once per machine and clone; without them `/plugin` lists the plugin under Errors and nothing else changes (Code intelligence).
+- Each person runs two commands once per machine and clone; without them `/plugin` lists the plugin under Errors and each `LSP` tool call on a TypeScript file returns an error ([Plugin troubleshooting](https://code.claude.com/docs/en/plugins/troubleshooting.md), Tools reference); the diagnostics stop, and `npm run check` still catches the type errors.
 - [ADR 0009](0009-contracts-as-copier-answers-and-a-shared-harness.md), item 3, and [ADR 0019](0019-domain-skills-in-a-plugin-of-their-own.md), item 2, now hold for the core render: a pack may add its own plugin to the generated file.
 - If the Windows `ENOENT` returns on a later Claude Code version, the probe above is the test to repeat.
