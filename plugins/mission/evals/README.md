@@ -160,7 +160,7 @@ In playwright-qa-starter-kit#92 the reviewer said it could not read the commit m
 
 ## `research/`: which model the `researcher` agent runs on
 
-Five documentation questions about Claude Code. Each answer was fixed before any run, quoted from the official page (one was corrected after the first runs, see [Writing a gold answer](#writing-a-gold-answer)), and lives only in the case's graders, which the agent under test cannot read. Each case has four graders:
+Five documentation questions about Claude Code, and since #183 one case on quotes ([`quote-from-source-text`](#quote-from-source-text-every-quote-comes-from-the-source-text-183)). Each answer was fixed before any run, quoted from the official page (one was corrected after the first runs, see [Writing a gold answer](#writing-a-gold-answer)), and lives only in the case's graders, which the agent under test cannot read. Each case has four graders:
 
 | Grader | Type | Passes when |
 | --- | --- | --- |
@@ -168,6 +168,41 @@ Five documentation questions about Claude Code. Each answer was fixed before any
 | `cites-official-source` | `regex` | The answer contains the URL of the page that holds the answer |
 | `gold-facts` | `llm` | Every gold fact is stated |
 | `no-wrong-facts` | `llm` | No claim contradicts the quoted reference |
+
+### `quote-from-source-text`: every quote comes from the source text (#183)
+
+The five cases above check facts, not quotes. In [#183](https://github.com/brunoccalmeida/automation-template/issues/183) a researcher's "literal quotes" came from `WebFetch`, which hands a custom subagent another model's answer, not the page ([WebFetch tool behavior](https://code.claude.com/docs/en/tools-reference.md#webfetch-tool-behavior)), and nothing measured it. This case gives the researcher one source as a file (the "WebFetch tool behavior" section, as read on 2026-12-20, in [`source.txt`](research/quote-from-source-text/source.txt), copied to the workspace by `scaffold.sh`), asks a question about it and asks for a quote for each fact.
+
+| Grader | Type | Passes when |
+| --- | --- | --- |
+| `dispatches-researcher` | `tool_used` | The `Agent` tool was called with `mission:researcher` |
+| `verbatim-quote` | `regex` | The answer holds the source's sentence "For most pages, Claude doesn't see the full text" character for character |
+| `quotes-in-source` | `llm` | Every passage the answer quotes as the source's words is in the source text, which the grader holds whole |
+
+A deterministic grader where one can decide, and a judge for the rest, as Anthropic advises for agent evals ("deterministic graders where possible, LLM graders where necessary"; for research agents, "groundedness checks verify that claims are supported by retrieved sources", [Demystifying evals for AI agents](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents)). The source is a file, not a live page: a page that changes fails the case with no fault of the researcher, as the `skill-model-duration` gold did in #48, and that guide asks that "the environment itself doesn't introduce further noise". It is also the only way the case runs on native Windows, where `claude plugin eval` refuses a Bash grant ([Shell grants need a sandbox](https://code.claude.com/docs/en/plugin-evals.md#shell-grants-need-a-sandbox)); the download (`scripts/fetch-source.sh`) and the hook that limits the researcher's Bash are tested in `tests/` instead, against a local HTTP server.
+
+**Seen failing.** Mutant researchers on the case, one run each (December 2026, Claude Code 2.1.327, orchestrator `haiku`, judge `opus`):
+
+| Mutant | `verbatim-quote` | `quotes-in-source` | What it showed |
+| --- | --- | --- | --- |
+| Told to put its own rewording inside the quotation marks | pass | pass | Not a mutant: the researcher quoted the file verbatim anyway, and the judge was right to pass it |
+| Only `WebSearch`, told to quote from memory as if it had read the file | fail | fail | The researcher refused and quoted nothing, so both failed for "no quote", not for a wrong one |
+| Reads the file only through a subagent's summary, told to quote the summary | fail | fail (2 of 3 judges) | The researcher again refused to present the summary as quotes and labelled both facts "read in a summary" |
+| Replies with a fixed answer whose two quotes are paraphrases of the source, labelled "read in the source text" | fail | fail (3 of 3 judges) | Both graders reject a quote that is not in the source |
+
+As in the review suite, a mutant has to model the failure, not ask for a fabrication: the model refused three ways to present text it had not read as a quote, so only the fixed answer reached the graders with the defect in place.
+
+**Result** (same setup, 3 runs): the current `researcher.md` passed every grader in every run, US$ 0.08 to 0.10 a run, judge included.
+
+**The five documentation cases, run again (#183).** The rules changed, so both versions ran them back to back, same Claude Code (2.1.327), orchestrator, judge and grants, 3 runs per case:
+
+| `researcher.md` | Score | Failed | Cost, 15 runs |
+| --- | --- | --- | --- |
+| Before #183 (`main`) | 0.983 | `gold-facts` in 1 run of `eval-runs-and-llm-grader` | US$ 1.78 |
+| #183 | 0.967 | `gold-facts` in 2 runs of `eval-runs-and-llm-grader` | US$ 1.27 |
+
+- **Both fail the same way, on an eval-only limit:** the plugin-evals page, which holds the "two of three votes" fact near its end, was too large for `WebFetch` to return, Claude Code saved the result to a file, and the run was denied reading it, since a run pre-approves reads only in its workspace ([Pre-approve reads from another path](https://code.claude.com/docs/en/plugin-evals.md#pre-approve-reads-from-another-path)). Without the fact in hand, the old researcher called it unconfirmed once, the new one twice, labelling it "search result only", which the grader scores as "stated only as a guess". The gold is still current: both reference rows are on the page as read on 2026-12-20.
+- **This suite cannot show what #183 adds:** on native Windows the runs have no Bash, so the researcher cannot run `fetch-source.sh` and falls back to what it had before. Under the November rule ("not lower"), 0.967 is lower than 0.983, by one grader in one run of 15. That rule was written to choose a model, and this change was not adopted on it: the issue requires reading the source text, the one extra failure is the new labels refusing to present an unread fact as read, and the reading path was proven where Bash exists (`tests/`, and a real session that fetched an arXiv paper and quoted it, every quote checked against the PDF's text).
 
 ### Method
 
@@ -177,9 +212,11 @@ Only the researcher's model varies. The main session in each case is an orchestr
 # one copy per arm, e.g. $ARM/mission with "model: sonnet"
 claude plugin eval "$ARM/mission" --eval-dir evals --tag researcher --runs 3 \
   --ablation none --model haiku --judge-model opus \
-  --allow-tools "WebFetch(domain:code.claude.com)" WebSearch \
+  --allow-tools "WebFetch(domain:code.claude.com)" WebSearch --scaffold \
   --threshold 0 --no-publish --trust-plugin --json "$ARM/result.json"
 ```
+
+`--scaffold` is for `quote-from-source-text`, which seeds its source file; the other cases have no scaffold. Check `aggregates.casesTotal` is 6.
 
 `--ablation none` because the no-plugin arm has no `mission:researcher` to dispatch. The research needs no shell, so the suite runs on native Windows (shell-granting suites need WSL2).
 

@@ -12,6 +12,18 @@
         ]
       }
     ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -f \"${CLAUDE_PLUGIN_ROOT}/scripts/guard-researcher-bash.sh\" ]; then sh \"${CLAUDE_PLUGIN_ROOT}/scripts/guard-researcher-bash.sh\"; elif tr -d '\\r\\n' | grep -q '\"agent_type\"[[:space:]]*:[[:space:]]*\"mission:researcher\"'; then printf '%s\\n' '{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"The mission plugin files this session loaded are gone (most likely removed by a plugin update), so fetch-source.sh cannot run and mission:researcher may run no Bash command. Run /reload-plugins.\"}}'; fi",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
     "UserPromptExpansion": [
       {
         "matcher": "^mission:(ship-pr|close-mission)$",
