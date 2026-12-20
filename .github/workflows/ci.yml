@@ -57,7 +57,8 @@ jobs:
   # dash, which keeps the hook scripts to POSIX sh. Template: the test runs
   # `copier copy` from this checkout and checks the generated project
   # (ADR 0001: the template is tested by rendering it). The tests need sh,
-  # git and copier and fail, never skip, without them.
+  # git, copier, curl and pdftotext and fail, never skip, without them; the
+  # Ubuntu image lists curl but not poppler-utils, which has pdftotext.
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -77,6 +78,13 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/copier"
           "$RUNNER_TEMP/copier/bin/pip" install --require-hashes --only-binary :all: -r tools/copier/requirements.txt
           echo "$RUNNER_TEMP/copier/bin" >> "$GITHUB_PATH"
+
+      # pdftotext, for the researcher's fetch-source.sh tests (#183)
+      - name: Install pdftotext
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends poppler-utils
+          command -v pdftotext
 
       - name: Test the plugin hooks and the template
         run: |
