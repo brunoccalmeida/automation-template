@@ -60,8 +60,9 @@ updates:
   # days old is left out of the lockfile, with exit 0 and no warning (seen
   # with npm 11.20.0, #188), and CI's `npm ci` fails with "Missing:
   # <package> from lock file". Once that package is past the cooldown, run
-  # `npm install --package-lock-only --ignore-scripts` here and commit the
-  # lockfile on Dependabot's branch, with the allowScripts approval
+  # `npm install --package-lock-only --ignore-scripts` in tools/claude-cli
+  # and commit the lockfile on Dependabot's branch, with the allowScripts
+  # approval
   - package-ecosystem: "npm"
     directory: "/tools/claude-cli"
     schedule:
