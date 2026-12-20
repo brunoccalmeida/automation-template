@@ -76,17 +76,24 @@ else
     text/html | application/xhtml+xml)
       awk '
         { page = page $0 "\n" }
-        # Drop every <name ...>...</name> block, case-insensitively, shortest match
-        function drop(name,    low, start, rest, stop) {
+        # Drop every <name ...>...</name> block, case-insensitively, shortest
+        # match. A self-closed <name/> or one never closed loses only its
+        # opening tag, so the rest of the page is kept.
+        function drop(name,    low, start, rest, gt, stop, tail, end) {
           low = tolower(page)
           while ((start = index(low, "<" name)) > 0) {
             rest = substr(low, start)
-            stop = index(rest, "</" name)
-            if (stop == 0) { page = substr(page, 1, start - 1); return }
-            rest = substr(rest, stop)
-            stop = start + stop - 1 + index(rest, ">")
-            page = substr(page, 1, start - 1) " " substr(page, stop)
-            low = substr(low, 1, start - 1) " " substr(low, stop)
+            gt = index(rest, ">")
+            if (gt == 0) {
+              end = start + length(name)
+            } else if (substr(rest, gt - 1, 1) == "/" || (stop = index(substr(rest, gt + 1), "</" name)) == 0) {
+              end = start + gt - 1
+            } else {
+              tail = substr(rest, gt + stop)
+              end = index(tail, ">") ? start + gt + stop + index(tail, ">") - 2 : length(page)
+            }
+            page = substr(page, 1, start - 1) " " substr(page, end + 1)
+            low = substr(low, 1, start - 1) " " substr(low, end + 1)
           }
         }
         END {
@@ -109,7 +116,10 @@ else
           sub(/^\n+/, "", page)
           printf "%s", page
         }
-      ' "$dir/body" >"$dir/text"
+      ' "$dir/body" >"$dir/text" 2>"$dir/err" || {
+        say "could not convert the HTML page: $(cat "$dir/err")"
+        exit 1
+      }
       how="HTML with its markup stripped"
       ;;
     *)

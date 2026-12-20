@@ -84,6 +84,11 @@ ROUTES = {
     "/paper.pdf": ("application/pdf", make_pdf(PDF_LINES)),
     "/download": ("application/octet-stream", make_pdf(PDF_LINES)),
     "/image.png": ("image/png", b"\x89PNG\r\n\x1a\n"),
+    "/unclosed.html": (
+        "text/html",
+        b'<html><body><svg class="icon" viewBox="0 0 1 1"/><p>Text after a self-closed icon.</p>'
+        b"<svg><text>LATER_SVG</text></svg><noscript>NOSCRIPT_TEXT<p>Text after an unclosed noscript.</p></body></html>",
+    ),
     "/empty.html": ("text/html", b"<html><body><div id=app></div><script>render()</script></body></html>"),
 }
 
@@ -157,6 +162,15 @@ class FetchSourceTest(unittest.TestCase):
         # Block elements end up on lines of their own
         self.assertIn("Fish & chips\n", text)
 
+    def test_keeps_the_text_after_a_block_tag_that_does_not_close(self) -> None:
+        # A self-closed <svg/> or a <noscript> left open must not cut the rest
+        # of the page: the researcher would take a part for the whole
+        text = self.source_text(self.fetch(f"{self.base}/unclosed.html"))
+
+        self.assertIn("Text after a self-closed icon.", text)
+        self.assertIn("Text after an unclosed noscript.", text)
+        self.assertNotIn("LATER_SVG", text)
+
     def test_prints_a_markdown_page_as_served(self) -> None:
         self.assertEqual(self.source_text(self.fetch(f"{self.base}/doc.md")).strip(), MARKDOWN_PAGE.strip())
 
@@ -223,6 +237,25 @@ class FetchSourceTest(unittest.TestCase):
 
                 self.assertEqual(run.returncode, 2, run.stderr)
                 self.assertNotIn(BEGIN, run.stdout)
+
+    def test_fails_when_the_html_conversion_fails(self) -> None:
+        # An awk that fails must stop the script with the reason, not end as
+        # "no text" with the cause hidden
+        with tempfile.TemporaryDirectory() as tmp:
+            for tool in TOOLS:
+                wrapper = Path(tmp) / tool
+                real = Path(shutil.which(tool)).as_posix()
+                body = "echo 'awk: syntax error' >&2; exit 2" if tool == "awk" else f'exec "{real}" "$@"'
+                wrapper.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8", newline="\n")
+                wrapper.chmod(0o755)
+            env = {**os.environ, "PATH": tmp, "NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"}
+
+            run = self.fetch(f"{self.base}/page.html", env=env)
+
+        self.assertNotEqual(run.returncode, 0)
+        self.assertIn("could not convert", run.stderr)
+        self.assertIn("awk: syntax error", run.stderr)
+        self.assertNotIn(BEGIN, run.stdout)
 
     def test_names_pdftotext_when_it_is_missing(self) -> None:
         # A PATH with every tool the script runs except pdftotext, each a
