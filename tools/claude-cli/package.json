@@ -6,6 +6,6 @@
     "@anthropic-ai/claude-code": "2.1.345"
   },
   "allowScripts": {
-    "@anthropic-ai/claude-code@2.1.336": true
+    "@anthropic-ai/claude-code@2.1.345": true
   }
 }
