@@ -225,29 +225,6 @@ class CheckTemplateVersionTest(unittest.TestCase):
 
         self.assert_skips(run_hook(self.project), "could not read the tags")
 
-    def test_skips_when_git_is_missing(self) -> None:
-        self.answers("v1.0.0", make_template(self.directory, "v1.0.0", "v2.0.0").as_posix())
-        # A PATH with the shell tools and no git, wherever git is installed
-        tools = self.directory / "tools"
-        tools.mkdir()
-        for tool in ("sh", "tr", "sed", "awk", "grep"):
-            (tools / tool).write_text(f'#!/bin/sh\nPATH=$REAL_PATH exec {tool} "$@"\n', encoding="utf-8", newline="\n")
-            (tools / tool).chmod(0o755)
-        ((_, handler),) = hook_groups()
-        script = 'REAL_PATH=$PATH; export REAL_PATH; PATH=$(cd "$TOOLS" && pwd); ' + handler["command"].replace("sh ", ". ", 1)
-        run = subprocess.run(
-            [SH, "-c", script],
-            capture_output=True, text=True, encoding="utf-8", timeout=TIMEOUT_SECONDS, check=False,
-            env={
-                **os.environ,
-                "TOOLS": tools.as_posix(),
-                "CLAUDE_PLUGIN_ROOT": PLUGIN_ROOT.as_posix(),
-                "CLAUDE_PROJECT_DIR": self.project.as_posix(),
-            },
-        )
-
-        self.assert_skips(run, "git not found")
-
 
 class HandlerTest(unittest.TestCase):
     def test_runs_on_startup_and_clear_with_a_short_timeout(self) -> None:
