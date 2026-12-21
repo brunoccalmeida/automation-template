@@ -28,7 +28,7 @@ Measured on Windows, one run each: `copier check-update` took 7.1 s with an empt
 
 ## Alternatives
 
-- **In the template's `session-start.sh`,** as #195 suggested. It would also cover a generated project without the plugin, but it would miss every project that is behind today. ADR 0010 chose the template for the mission start lists because they have no such dependency.
+- **In the template's `session-start.sh`,** as #195 suggested. It would also cover a generated project without the plugin, but it would miss every project that is behind today. ADR 0010 chose the template for the mission start lists because the mission cycle is a core rule and a project without the plugin gets them too. That second reason counts against this decision, and it weighs less here (*judgment call*): the lists work in whatever version the project has, while this warning would be missing exactly where it is needed.
 - **`copier check-update`.** No version comparison of our own, but the first prompt would wait 6 to 7 s at every start and `/clear`, and Copier would have to be on the `PATH` of every machine that opens the project.
 - **A scheduled workflow or a bot in each project.** It would have to be rendered by the template, with the same dependency as the first alternative.
 
@@ -37,5 +37,6 @@ Measured on Windows, one run each: `copier check-update` took 7.1 s with an empt
 - The warning reaches a project with the next plugin update, with no template release.
 - A generated project that does not have the plugin installed gets no warning. The template enables the plugin in `.claude/settings.json`, so this is the project of someone who has not installed it yet.
 - The plugin now reads a Copier file. In a project without `.copier-answers.yml` the hook prints nothing, and in a project of another Copier template with `vX.Y.Z` tags the warning is just as true.
+- Of the forms of `_src_path` Copier accepts, the hook translates only `gh:`, the one this template's README installs with; any other goes to `git` as written. `gl:` and `git+https://` are not Git URLs, so a project generated from one gets no warning, only the reason on stderr. They come in when a project uses them (YAGNI).
 - Every session start and `/clear` runs a second `git ls-remote`, in parallel with the plugin's own version check, with the same 10-second limit.
 - Not established: whether the interface shows both messages when the plugin and the template are outdated at once. The reference guarantees only that Claude receives both contexts.
