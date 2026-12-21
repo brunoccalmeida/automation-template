@@ -9,7 +9,7 @@ An accepted record is never rewritten. A decision that changes gets a new record
 | [0001](0001-use-copier.md) | Distribute the template with Copier | Accepted; partly superseded by 0004 |
 | [0002](0002-core-plus-packs-split-by-tool.md) | One repository: a shared core plus packs split by tool | Accepted |
 | [0003](0003-stack-agnostic-core-defines-contracts.md) | The core is stack-agnostic and defines contracts that packs implement | Accepted; partly superseded by 0004 |
-| [0004](0004-partial-resumption-with-a-plugin.md) | Partial resumption: distribute the shared harness as a Claude Code plugin | Accepted; partly superseded by 0006 |
+| [0004](0004-partial-resumption-with-a-plugin.md) | Partial resumption: distribute the shared harness as a Claude Code plugin | Accepted; partly superseded by 0006, 0024 |
 | [0005](0005-keep-seen-failing-as-the-core-testing-principle.md) | Keep "every test was seen failing" as the core's only testing principle | Accepted |
 | [0006](0006-resume-copier-for-the-core-and-the-ts-pack.md) | Resume Copier for the core and the `ts-playwright` pack | Accepted |
 | [0007](0007-test-the-template-by-generating-the-core.md) | Test the template by generating the core, with a hash-locked Copier | Accepted; partly superseded by 0017 |
@@ -29,3 +29,4 @@ An accepted record is never rewritten. A decision that changes gets a new record
 | [0021](0021-no-skill-in-the-reviewer.md) | The reviewer loads no skill; its knowledge comes from `CLAUDE.md`, `REVIEW.md` and `docs/BUSINESS.md`, until a measured gap needs one | Accepted |
 | [0022](0022-flaky-triage-skill-ships-with-the-policy.md) | The `flaky-triage` skill ships in the template, next to the flaky policy it applies; no gate, and its trigger suite runs on an eval-only plugin | Accepted |
 | [0023](0023-ts-playwright-pack-enables-the-typescript-language-server-plugin.md) | The `ts-playwright` pack enables the `typescript-lsp` plugin in the generated `.claude/settings.json`; the core render stays the same | Accepted |
+| [0024](0024-template-update-warning-in-the-plugin.md) | The warning that a project is behind its template lives in the `mission` plugin and reads the tags with `git ls-remote`; the plugin carries the hooks of the mission cycle | Accepted |

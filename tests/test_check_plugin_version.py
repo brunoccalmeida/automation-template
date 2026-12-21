@@ -96,7 +96,7 @@ def make_cache_entry(directory: Path, version: str, repository: str | None) -> P
 def run_hook(plugin_root: Path, source: str = "startup") -> subprocess.CompletedProcess:
     """Run the declared SessionStart command against this plugin root."""
     (group,) = session_start_hooks()
-    (handler,) = group["hooks"]
+    (handler,) = [hook for hook in group["hooks"] if "check-plugin-version.sh" in hook["command"]]
     hook_input = {
         "session_id": "s1",
         "transcript_path": str(plugin_root / "transcript.jsonl"),
