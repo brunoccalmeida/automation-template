@@ -70,9 +70,11 @@ conversation. Handoff never waits for the user to ask; only the merge does.
   for one kind of task go in skills.
 - Write rules concrete enough to verify, in plain words, without IMPORTANT or MUST. A rule
   with no exceptions becomes a test, hook or deny rule.
-- Filter output at the source (`grep`, `head`, `--jq`, failed-job logs only); read web
-  documentation by section, never the whole page. Prefer a CLI over an MCP server when
-  both exist.
+- Filter output at the source (`grep`, `head`, `--jq`, failed-job logs only). Prefer a CLI
+  over an MCP server when both exist.
+- Read web documentation by section: in full, the sections that answer the question and
+  the ones they refer to for it, without loading the rest of the page. A long read goes to
+  `mission:researcher`.
 - A pipe returns the last command's exit status and `;` runs the next command after a
   failure, so both let a failed step pass as done (`masked-exit-code`). When a later step
   depends on a command succeeding, chain it with `&&` (in a shell without `&&`, such as
@@ -82,7 +84,9 @@ conversation. Handoff never waits for the user to ask; only the merge does.
 - Use a subagent only for parallel independent work, verbose output (wide searches,
   documentation, logs), or an independent review; it does not give a better answer.
   Decisions and diagnosis stay in the main session.
-- Keep model and effort fixed during a chat.
+- Keep the model fixed during a chat. Effort may go up for a hard step (a bug in
+  unfamiliar code, a flaky test) and come back after it, unless the change would discard
+  the prompt cache.
 
 ## Wait for the result before acting
 
