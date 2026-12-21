@@ -1,7 +1,10 @@
 #!/bin/sh
-# SessionStart hook (matcher "startup"): warn the user when the installed
-# plugin is not the published one (issue #32). Updates stay manual
-# (autoUpdate: false); this makes the drift visible.
+# SessionStart hook (matcher "startup|clear"): warn the user and Claude when
+# the installed plugin is not the published one (issues #32 and #194).
+# Updates stay manual (autoUpdate: false); this makes the drift visible. It
+# runs on /clear too because the published version moves with each merge
+# while a session stays open, and /clear is how such a session starts its
+# next mission.
 #
 # Installed version: a cached marketplace install lives in a directory named
 # after its version, and with no "version" in the manifest that is the
@@ -15,9 +18,14 @@
 # documentation also moves HEAD, and then an update really does install a
 # new version, so the warning is accurate, not noise.
 #
-# The warning goes out as systemMessage, shown to the user only: plain stdout
-# and additionalContext would enter Claude's context on every session
-# (Hooks reference, SessionStart). It guards visibility, not safety:
+# The warning goes out twice, and only when the versions differ: as
+# systemMessage, the "warning message shown to the user", and as
+# additionalContext, added to Claude's context before the first prompt, so
+# the mission proposal can say to update first (Hooks reference, JSON output
+# and SessionStart decision control). When they match, nothing is printed:
+# plain stdout would enter Claude's context too. The context is written as
+# facts, not commands, as the Hooks reference advises ("Add context for
+# Claude"). It guards visibility, not safety:
 # anything unexpected prints nothing and says why on stderr. POSIX sh, grep,
 # sed and git only, because the plugin runs in projects of any stack, and on
 # Windows through Git Bash.
@@ -68,4 +76,7 @@ if [ "$installed" = "$published" ]; then
   exit 0
 fi
 
-printf '{"systemMessage":"%s"}\n' "Plugin mission is outdated: installed $installed, published $published. To update, run claude plugin update mission@brunoccalmeida-plugins in the shell. The 'Restart to apply changes' it prints at the end means: run /reload-plugins in this session or open a new session; until then, the open session keeps the old version."
+update="claude plugin update mission@brunoccalmeida-plugins"
+message="Plugin mission is outdated: installed $installed, published $published. To update, run $update in the shell. The 'Restart to apply changes' it prints at the end means: run /reload-plugins in this session or open a new session; until then, the open session keeps the old version."
+context="The mission plugin loaded in this session is outdated: installed $installed, published $published. The user updates it with $update in the shell, then /reload-plugins in this session; updating before starting a mission runs the mission on the published version."
+printf '{"systemMessage":"%s","hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"%s"}}\n' "$message" "$context"
