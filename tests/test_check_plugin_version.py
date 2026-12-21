@@ -29,6 +29,9 @@ SH = shutil.which("sh")
 GIT = shutil.which("git")
 TIMEOUT_SECONDS = 30
 UPDATE_COMMAND = "claude plugin update mission@brunoccalmeida-plugins"
+# The SessionStart sources the hook runs on: a new session, and /clear, the
+# usual start of a mission in a long-lived session (issue #194)
+SOURCES = ("startup", "clear")
 
 
 def setUpModule() -> None:
@@ -90,7 +93,7 @@ def make_cache_entry(directory: Path, version: str, repository: str | None) -> P
     return root
 
 
-def run_hook(plugin_root: Path) -> subprocess.CompletedProcess:
+def run_hook(plugin_root: Path, source: str = "startup") -> subprocess.CompletedProcess:
     """Run the declared SessionStart command against this plugin root."""
     (group,) = session_start_hooks()
     (handler,) = group["hooks"]
@@ -99,7 +102,7 @@ def run_hook(plugin_root: Path) -> subprocess.CompletedProcess:
         "transcript_path": str(plugin_root / "transcript.jsonl"),
         "cwd": str(plugin_root),
         "hook_event_name": "SessionStart",
-        "source": "startup",
+        "source": source,
     }
     return subprocess.run(
         [SH, "-c", handler["command"]],
@@ -134,18 +137,44 @@ class CheckPluginVersionTest(unittest.TestCase):
         installed = "0123456789ab"
         root = make_cache_entry(self.directory, installed, self.repository.as_posix())
 
-        run = run_hook(root)
+        for source in SOURCES:
+            with self.subTest(source=source):
+                run = run_hook(root, source)
 
-        self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertNotEqual(run.stdout.strip(), "", f"no warning printed; stderr: {run.stderr}")
-        output = json.loads(run.stdout)
-        # systemMessage is shown to the user; plain stdout and additionalContext
-        # would enter Claude's context on every session (Hooks reference)
-        self.assertEqual(set(output), {"systemMessage"})
-        message = output["systemMessage"]
-        self.assertIn(installed, message)
-        self.assertIn(self.published[:12], message)
-        self.assertIn(UPDATE_COMMAND, message)
+                self.assertEqual(run.returncode, 0, run.stderr)
+                self.assertNotEqual(run.stdout.strip(), "", f"no warning printed; stderr: {run.stderr}")
+                output = json.loads(run.stdout)
+                # systemMessage is the "warning message shown to the user"
+                # (Hooks reference, JSON output)
+                message = output["systemMessage"]
+                self.assertIn(installed, message)
+                self.assertIn(self.published[:12], message)
+                self.assertIn(UPDATE_COMMAND, message)
+
+    def test_tells_claude_when_the_installed_version_is_not_the_published_one(self) -> None:
+        # additionalContext reaches Claude's context "before the first prompt"
+        # (Hooks reference, SessionStart decision control), so the mission
+        # proposal can say to update first; systemMessage alone scrolls away
+        # and Claude never sees it (issue #194)
+        installed = "0123456789ab"
+        root = make_cache_entry(self.directory, installed, self.repository.as_posix())
+
+        for source in SOURCES:
+            with self.subTest(source=source):
+                run = run_hook(root, source)
+
+                self.assertNotEqual(run.stdout.strip(), "", f"no warning printed; stderr: {run.stderr}")
+                output = json.loads(run.stdout)
+                self.assertEqual(set(output), {"systemMessage", "hookSpecificOutput"})
+                specific = output["hookSpecificOutput"]
+                self.assertEqual(set(specific), {"hookEventName", "additionalContext"})
+                self.assertEqual(specific["hookEventName"], "SessionStart")
+                context = specific["additionalContext"]
+                self.assertIn(installed, context)
+                self.assertIn(self.published[:12], context)
+                self.assertIn(UPDATE_COMMAND, context)
+                self.assertIn("/reload-plugins", context)
+                self.assertIn("before starting a mission", context)
 
     def test_warning_says_what_the_update_restart_means(self) -> None:
         # The update ends with the CLI's "Restart to apply changes", the last
@@ -163,9 +192,13 @@ class CheckPluginVersionTest(unittest.TestCase):
         self.assertIn("new session", message)
 
     def test_is_silent_when_the_installed_version_is_the_published_one(self) -> None:
+        # Silent means nothing enters Claude's context either: plain stdout
+        # from SessionStart is added to it (Hooks reference, Exit code 0)
         root = make_cache_entry(self.directory, self.published[:12], self.repository.as_posix())
 
-        self.assert_silent(run_hook(root))
+        for source in SOURCES:
+            with self.subTest(source=source):
+                self.assert_silent(run_hook(root, source))
 
     def test_fails_open_when_the_published_version_cannot_be_read(self) -> None:
         # Stands for offline or an unreachable host: ls-remote fails the same way
@@ -187,13 +220,16 @@ class CheckPluginVersionTest(unittest.TestCase):
 
 
 class MatcherTest(unittest.TestCase):
-    """The loaded version only changes when Claude Code launches, so the hook
-    runs on startup alone. A matcher of letters only is an exact string
-    (Hooks reference, "Matcher patterns")."""
+    """The hook runs on a new session and on /clear: the published version
+    moves with each merge while a session stays open, and /clear is how a
+    long-lived session starts its next mission (issue #194). SessionStart
+    matcher values: startup, resume, clear, compact, fork; a matcher of
+    letters and ``|`` only is a list of exact strings (Hooks reference,
+    SessionStart and "Matcher patterns")."""
 
-    def test_runs_on_startup_only(self) -> None:
+    def test_runs_on_startup_and_clear_only(self) -> None:
         (group,) = session_start_hooks()
-        self.assertEqual(group["matcher"], "startup")
+        self.assertEqual(group["matcher"], "startup|clear")
 
 
 if __name__ == "__main__":
