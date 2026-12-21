@@ -59,11 +59,6 @@ if printf '%s\n' "$source" | grep -qxE 'https://github\.com/[A-Za-z0-9_.-]+/[A-Z
   source="$source.git"
 fi
 
-if ! command -v git >/dev/null 2>&1; then
-  say "git not found; skipping"
-  exit 0
-fi
-
 # GIT_TERMINAL_PROMPT=0: a repository that asks for credentials fails at once
 # instead of waiting for input nobody can type. git's own error goes to stderr.
 if ! tags=$(GIT_TERMINAL_PROMPT=0 git ls-remote --tags --refs -- "$source"); then

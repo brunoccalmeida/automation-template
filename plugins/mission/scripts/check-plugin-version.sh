@@ -58,11 +58,6 @@ if [ -z "$repository" ]; then
   exit 0
 fi
 
-if ! command -v git >/dev/null 2>&1; then
-  say "git not found; skipping"
-  exit 0
-fi
-
 # GIT_TERMINAL_PROMPT=0: a repository that asks for credentials fails at once
 # instead of waiting for input nobody can type. git's own error goes to stderr.
 published=$(GIT_TERMINAL_PROMPT=0 git ls-remote "$repository" HEAD | tr -d '\r' |
