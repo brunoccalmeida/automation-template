@@ -13,20 +13,29 @@ first and the line is never printed.
 The loops are taken from SKILL.md as written and run with ``gh`` and
 ``sleep`` replaced by shell functions: ``gh`` answers from environment
 variables, ``sleep`` advances ``SECONDS`` so a deadline passes at once.
+Those answers skip the ``--jq`` filters, so ``DependabotFilterTest`` runs the
+Dependabot loops with the real ``gh`` against a local server that plays the
+GitHub API (no network, no account).
 
 Run: python3 -m unittest discover -s tests -v
 """
 
+import http.server
+import json
 import os
 import re
 import shutil
 import subprocess
+import tempfile
+import threading
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 SKILL = Path(__file__).resolve().parent.parent / "plugins" / "mission" / "skills" / "ship-pr" / "SKILL.md"
 # The loops use SECONDS, a bash variable, as the skill's "(Bash)" says
 BASH = shutil.which("bash")
+GH = shutil.which("gh")
 TIMEOUT_SECONDS = 30
 MONITOR_CAP_SECONDS = 1800
 # Room for the poll's gh calls after the last sleep (an estimate)
@@ -61,9 +70,11 @@ gh() {
 
 
 def setUpModule() -> None:
-    """Fail, never skip, when ``bash`` is missing (see the ``test`` contract)."""
+    """Fail, never skip, when a tool is missing (see the ``test`` contract)."""
     if BASH is None:
         raise RuntimeError("not found on PATH: bash; the loops use its SECONDS")
+    if GH is None:
+        raise RuntimeError("not found on PATH: gh; it runs the --jq filters of the loops")
 
 
 def _loop(marker: str) -> str:
@@ -79,14 +90,18 @@ DEPENDABOT_LOOP = _loop("dependabot[bot]")
 RUNNING_JOB_LOOP = _loop('and .status != "completed")')
 
 
-def _run(loop: str, **fake: str) -> subprocess.CompletedProcess:
-    script = PRELUDE + (
+def _script(prelude: str, loop: str) -> str:
+    return prelude + (
         loop.replace("<n>", "42")
         .replace("<sha>", "abc123")
         .replace("<gate>", "ci-passed")
         .replace("<first-command-comment-id>", "5")
         .replace("<command-comment-id>", "7")
     )
+
+
+def _run(loop: str, **fake: str) -> subprocess.CompletedProcess:
+    script = _script(PRELUDE, loop)
     env = {**os.environ, **{f"FAKE_{key.upper()}": value for key, value in fake.items()}}
     return subprocess.run(
         [BASH, "-c", script],
@@ -260,6 +275,146 @@ class WaitLoopTest(unittest.TestCase):
                 self.assertIsNotNone(limit, f"no {name} limit in the loop")
                 interval = int(re.search(r"sleep (\d+)", loop).group(1))
                 self.assertLessEqual(int(limit.group(1)) + interval + POLL_MARGIN_SECONDS, cap)
+
+
+# The real gh, sent to the local server; the PR never changes
+SERVER_PRELUDE = """\
+sleep() { SECONDS=$((SECONDS + 1000)); }
+gh() {
+  [ "$1" = api ] || { echo "OPEN abc123"; return; }
+  local args=() arg
+  for arg in "$@"; do args+=("${arg/#repos\\/\\{owner\\}\\/\\{repo\\}/$FAKE_API}"); done
+  command gh "${args[@]}"
+}
+"""
+UPDATES = "dynamic/dependabot/dependabot-updates"
+COMMIT = """build(deps): bump the group with 2 updates
+
+---
+updated-dependencies:
+- dependency-name: "@types/node"
+  dependency-version: 26.6.6
+- dependency-name: eslint
+  dependency-version: 10.16.0
+...
+"""
+
+
+class DependabotFilterTest(unittest.TestCase):
+    """The ``--jq`` filters, with titles in the format GitHub used in 2026-12."""
+
+    def setUp(self) -> None:
+        now = datetime.now(timezone.utc)
+        self.before, self.command, self.after = (
+            (now + timedelta(seconds=delta)).strftime("%Y-%m-%dT%H:%M:%SZ") for delta in (-3600, 0, 1)
+        )
+        self.runs: list[dict] = []
+        self.reactions = [{"content": "+1", "user": {"login": "dependabot[bot]"}}]
+        self.comments: list[dict] = []
+        test = self
+
+        class Api(http.server.BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                routes = {
+                    "/actions/runs": {"workflow_runs": test.runs},
+                    "/pulls/42/commits": [
+                        {"commit": {"message": COMMIT}},
+                        {"commit": {"message": "ci: a commit of ours"}},
+                    ],
+                    "/issues/comments/5": {"created_at": test.command},
+                    "/issues/comments/7": {"created_at": test.command},
+                    "/issues/comments/7/reactions": test.reactions,
+                    "/issues/42/comments": test.comments,
+                }
+                answer = routes.get(self.path.split("?")[0])
+                body = json.dumps(answer).encode()
+                self.send_response(200 if answer is not None else 404)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args: object) -> None:
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Api)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        config = tempfile.TemporaryDirectory()
+        self.addCleanup(config.cleanup)
+        self.env = {
+            **os.environ,
+            "FAKE_API": f"http://127.0.0.1:{server.server_port}",
+            "GH_TOKEN": "not-a-token",
+            "GH_CONFIG_DIR": config.name,
+            "GH_NO_UPDATE_NOTIFIER": "1",
+        }
+
+    def add_run(self, url: str, title: str, status: str = "in_progress", created: str = "", path: str = UPDATES) -> None:
+        self.runs.append(
+            {
+                "path": path,
+                "status": status,
+                "display_title": title,
+                "html_url": url,
+                "created_at": created or self.after,
+            }
+        )
+
+    def add_other_runs(self) -> None:
+        self.add_run("other-pr", "npm_and_yarn in / for eslint - Update #1")
+        self.add_run("larger-group", "npm_and_yarn in / for @types/node, eslint, vite - Update #2")
+        self.add_run("scheduled", "npm_and_yarn in /. - Update #3")
+        self.add_run("cut-short", "npm_and_yarn in / for @types/node, esl...")
+        self.add_run("graph", "npm_and_yarn in / for @types/node, eslint - Update #4", path="dynamic/dependabot/update-graph")
+
+    def assert_line(self, loop: str, expected: str) -> None:
+        result = subprocess.run(
+            [BASH, "-c", _script(SERVER_PRELUDE, loop)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            env=self.env,
+            timeout=TIMEOUT_SECONDS,
+        )
+        self.assertEqual(result.stdout.splitlines(), [expected], result.stderr)
+
+    def test_job_of_a_grouped_pr_is_found_among_others(self) -> None:
+        # Another order and a repeated name, both seen in real titles
+        self.add_other_runs()
+        self.add_run("mine", "npm_and_yarn in / for eslint, @types/node, eslint - Update #5")
+        self.assert_line(DEPENDABOT_LOOP, "timeout: job still running: pr=OPEN abc123 ack=1 job=in_progress mine")
+        self.assert_line(RUNNING_JOB_LOOP, "timeout: job still running: mine")
+
+    def test_jobs_of_others_are_not_taken_for_this_pr(self) -> None:
+        self.add_other_runs()
+        self.assert_line(DEPENDABOT_LOOP, "timeout: acknowledged, no job found: pr=OPEN abc123 ack=1 job=none")
+        self.assert_line(RUNNING_JOB_LOOP, "final: job=none waited_for=")
+
+    def test_finished_job_counts_only_after_the_command(self) -> None:
+        title = "npm_and_yarn in / for @types/node, eslint - Update #5"
+        self.add_run("old", title, status="completed", created=self.before)
+        self.assert_line(DEPENDABOT_LOOP, "timeout: acknowledged, no job found: pr=OPEN abc123 ack=1 job=none")
+        self.add_run("new", title, status="completed")
+        self.assert_line(DEPENDABOT_LOOP, "finished: pr=OPEN abc123 ack=1 job=completed new reply=")
+        self.assert_line(RUNNING_JOB_LOOP, "final: job=none waited_for=")
+
+    def test_only_a_thumbs_up_from_dependabot_acknowledges(self) -> None:
+        self.reactions = [
+            {"content": "+1", "user": {"login": "someone"}},
+            {"content": "eyes", "user": {"login": "dependabot[bot]"}},
+        ]
+        self.assert_line(DEPENDABOT_LOOP, "dropped: pr=OPEN abc123 ack=0 job=none reply=")
+
+    def test_only_a_later_comment_from_dependabot_is_a_reply(self) -> None:
+        self.comments = [
+            {"id": 4, "user": {"login": "dependabot[bot]"}, "body": "before the command"},
+            {"id": 8, "user": {"login": "someone"}, "body": "not Dependabot"},
+        ]
+        self.assert_line(DEPENDABOT_LOOP, "timeout: acknowledged, no job found: pr=OPEN abc123 ack=1 job=none")
+        self.comments.append({"id": 9, "user": {"login": "dependabot[bot]"}, "body": "Up to date!\nMore text"})
+        self.assert_line(DEPENDABOT_LOOP, "final: pr=OPEN abc123 ack=1 job=none reply=Up to date!")
 
 
 if __name__ == "__main__":
