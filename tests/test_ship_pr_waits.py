@@ -189,6 +189,15 @@ class WaitLoopTest(unittest.TestCase):
                 self.assertGreater(waited, 0, result.stderr)
                 self.assertLessEqual(first_age + waited + POLL_MARGIN_SECONDS, DEPENDABOT_CAP_SECONDS)
 
+    def test_dependabot_job_is_matched_the_same_way_before_and_during_the_wait(self) -> None:
+        # The lookup before the command and the loop each carry the match
+        lookup = _loop('and .status != "completed")')
+        for pattern in (r"\bdeps=\$\(gh api .*?\'\)", r"select\(\(\.display_title .*? == env\.deps\)"):
+            with self.subTest(pattern=pattern):
+                found = [re.findall(pattern, block) for block in (lookup, DEPENDABOT_LOOP)]
+                self.assertEqual(len(found[0]), 1, found)
+                self.assertEqual(found[0], found[1])
+
     def test_deadlines_end_before_their_cap(self) -> None:
         # The deadline is checked before each sleep, so the timeout line
         # comes one sleep and one poll after it
