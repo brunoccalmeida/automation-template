@@ -41,9 +41,12 @@ sleep() { echo slept >&2; SECONDS=$((SECONDS + ${FAKE_SLEEP_STEP:-1000})); }
 gh() {
   case "$*" in
     *state,headRefOid*) [ "$SECONDS" -lt "${FAKE_PR_FAILS_FROM:-9999}" ] || return 1; echo "$FAKE_PR" ;;
+    *actions/runs*'and .status != "completed")'*)
+      [ -z "$FAKE_JOB_FAILS" ] || return 1
+      if [ "$SECONDS" -ge "${FAKE_JOB_ENDS:-99999}" ]; then echo none; else echo "${FAKE_JOB:-none}"; fi ;;
     *actions/runs*)
       if [ "$SECONDS" -ge "${FAKE_JOB_ENDS:-99999}" ]; then echo "completed ${FAKE_JOB#* }"; else echo "${FAKE_JOB:-none}"; fi ;;
-    *pulls/42/commits*) echo "isort" ;;
+    *pulls/42/commits*) [ "$SECONDS" -lt "${FAKE_COMMITS_FAIL_FROM:-9999}" ] || return 1; echo "isort" ;;
     *comments/5\ *now*) echo "${FAKE_FIRST_AGE:-0}" ;;
     *comments/7\ *now*) echo "${FAKE_AGE:-0}" ;;
     *comments/5\ *created_at*) echo "2026-12-22T14:53:28Z" ;;
@@ -72,6 +75,8 @@ def _loop(marker: str) -> str:
 
 MERGE_LOOP = _loop("check-runs")
 DEPENDABOT_LOOP = _loop("dependabot[bot]")
+# Before the command: waits for a job that is already running
+RUNNING_JOB_LOOP = _loop('and .status != "completed")')
 
 
 def _run(loop: str, **fake: str) -> subprocess.CompletedProcess:
@@ -149,7 +154,7 @@ class WaitLoopTest(unittest.TestCase):
 
     def test_dependabot_wait_goes_on_while_the_job_runs(self) -> None:
         # Large groups took up to 970 s (#202); a job with no thumbs-up counts
-        # too, as in uat-automation-framework#196
+        # too, as in supabase-app-hardening#119
         for ack, status in (("1", "in_progress"), ("1", "queued"), ("0", "in_progress")):
             with self.subTest(ack=ack, status=status):
                 job = f"{status} {JOB_URL}"
@@ -208,12 +213,35 @@ class WaitLoopTest(unittest.TestCase):
                 self.assertGreater(waited, 0, result.stderr)
                 self.assertLessEqual(first_age + waited + POLL_MARGIN_SECONDS, NO_JOB_CAP_SECONDS)
 
+    def test_no_running_job_lets_the_command_go_at_once(self) -> None:
+        result = _run(RUNNING_JOB_LOOP, job="none")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assert_line(result, "final: job=none waited_for=")
+        self.assertNotIn("slept", result.stderr)
+
+    def test_running_job_is_waited_for_before_any_command(self) -> None:
+        result = _run(RUNNING_JOB_LOOP, job=JOB_URL, job_ends="1000", sleep_step="100")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assert_line(result, f"final: job=none waited_for={JOB_URL}")
+        self.assertEqual(result.stderr.splitlines().count("slept"), 10, result.stderr)
+
+    def test_running_job_wait_prints_its_timeout(self) -> None:
+        for fake, line in (
+            ({"job": JOB_URL}, f"timeout: job still running: {JOB_URL}"),
+            ({"job_fails": "1"}, "timeout: state not known, the last read failed"),
+            # A job seen before the reads began to fail is old news
+            ({"job": JOB_URL, "commits_fail_from": "1000"}, "timeout: state not known, the last read failed"),
+        ):
+            with self.subTest(**fake):
+                result = _run(RUNNING_JOB_LOOP, **fake)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assert_line(result, line)
+
     def test_dependabot_job_is_matched_the_same_way_before_and_during_the_wait(self) -> None:
-        # The lookup before the command and the loop each carry the match
-        lookup = _loop('and .status != "completed")')
+        # The two loops each carry the match
         for pattern in (r"\bdeps=\$\(gh api .*?\'\)", r"select\(\(\.display_title .*? == env\.deps\)"):
             with self.subTest(pattern=pattern):
-                found = [re.findall(pattern, block) for block in (lookup, DEPENDABOT_LOOP)]
+                found = [re.findall(pattern, block) for block in (RUNNING_JOB_LOOP, DEPENDABOT_LOOP)]
                 self.assertEqual(len(found[0]), 1, found)
                 self.assertEqual(found[0], found[1])
 
@@ -222,6 +250,7 @@ class WaitLoopTest(unittest.TestCase):
         # comes one sleep and one poll after it
         limits = (
             ("merge", MERGE_LOOP, r"deadline=\$\(\(SECONDS \+ (\d+)", MONITOR_CAP_SECONDS),
+            ("job already running", RUNNING_JOB_LOOP, r"deadline=\$\(\(SECONDS \+ (\d+)", MONITOR_CAP_SECONDS),
             ("dependabot, no job", DEPENDABOT_LOOP, r"limit=\$\(\(SECONDS \+ (\d+)", NO_JOB_CAP_SECONDS),
             ("dependabot, job running", DEPENDABOT_LOOP, r"job_limit=\$\(\(SECONDS \+ (\d+)", MONITOR_CAP_SECONDS),
         )
