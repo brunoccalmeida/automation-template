@@ -31,8 +31,9 @@ TIMEOUT_SECONDS = 30
 MONITOR_CAP_SECONDS = 1800
 # Room for the poll's gh calls after the last sleep (an estimate)
 POLL_MARGIN_SECONDS = 20
-# #202: the longest wait for Dependabot, a retried command included
-DEPENDABOT_CAP_SECONDS = 300
+# #202: the longest wait with no Dependabot job in sight, a retried command
+# included; a visible job is waited for up to Monitor's cap
+NO_JOB_CAP_SECONDS = 300
 JOB_URL = "https://github.com/o/r/actions/runs/1"
 FENCE = re.compile(r"^[ \t]*```sh\n(.*?)^[ \t]*```", re.DOTALL | re.MULTILINE)
 PRELUDE = """\
@@ -40,7 +41,8 @@ sleep() { echo slept >&2; SECONDS=$((SECONDS + ${FAKE_SLEEP_STEP:-1000})); }
 gh() {
   case "$*" in
     *state,headRefOid*) [ "$SECONDS" -lt "${FAKE_PR_FAILS_FROM:-9999}" ] || return 1; echo "$FAKE_PR" ;;
-    *actions/runs*) echo "${FAKE_JOB:-none}" ;;
+    *actions/runs*)
+      if [ "$SECONDS" -ge "${FAKE_JOB_ENDS:-99999}" ]; then echo "completed ${FAKE_JOB#* }"; else echo "${FAKE_JOB:-none}"; fi ;;
     *pulls/42/commits*) echo "isort" ;;
     *comments/5\ *now*) echo "${FAKE_FIRST_AGE:-0}" ;;
     *comments/7\ *now*) echo "${FAKE_AGE:-0}" ;;
@@ -134,18 +136,43 @@ class WaitLoopTest(unittest.TestCase):
     def test_dependabot_timeout_names_its_case(self) -> None:
         cases = (
             ("0", "none", "command dropped"),
-            ("1", f"in_progress {JOB_URL}", "job still running"),
-            ("1", f"queued {JOB_URL}", "job still running"),
-            ("1", f"completed {JOB_URL}", "job finished without a new head"),
             ("1", "none", "acknowledged, no job found"),
+            ("1", f"completed {JOB_URL}", "job finished without a new head"),
         )
         for ack, job, case in cases:
-            with self.subTest(case=case, job=job):
+            with self.subTest(case=case):
                 # The retry was just posted, so its acknowledgement window is
                 # still open when the total runs out
                 result = _run(DEPENDABOT_LOOP, pr="OPEN abc123", reply="", ack=ack, job=job, first_age="290")
                 self.assertEqual(result.returncode, 1, result.stderr)
                 self.assert_line(result, f"timeout: {case}: pr=OPEN abc123 ack={ack} job={job}")
+
+    def test_dependabot_wait_goes_on_while_the_job_runs(self) -> None:
+        # Large groups took up to 970 s (#202); a job with no thumbs-up counts
+        # too, as in uat-automation-framework#196
+        for ack, status in (("1", "in_progress"), ("1", "queued"), ("0", "in_progress")):
+            with self.subTest(ack=ack, status=status):
+                job = f"{status} {JOB_URL}"
+                result = _run(DEPENDABOT_LOOP, pr="OPEN abc123", reply="", ack=ack, job=job, sleep_step="100")
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assert_line(result, f"timeout: job still running: pr=OPEN abc123 ack={ack} job={job}")
+                self.assertGreater(100 * result.stderr.splitlines().count("slept"), 970)
+
+    def test_dependabot_wait_ends_when_the_job_finishes_without_a_new_head(self) -> None:
+        # The poll after the one that first sees it finished confirms it
+        job = f"in_progress {JOB_URL}"
+        result = _run(DEPENDABOT_LOOP, pr="OPEN abc123", reply="", ack="1", job=job, job_ends="400", sleep_step="100")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assert_line(result, f"finished: pr=OPEN abc123 ack=1 job=completed {JOB_URL} reply=")
+        self.assertEqual(result.stderr.splitlines().count("slept"), 5, result.stderr)
+
+    def test_dependabot_failed_read_does_not_end_the_wait_for_a_running_job(self) -> None:
+        job = f"in_progress {JOB_URL}"
+        result = _run(
+            DEPENDABOT_LOOP, pr="OPEN abc123", pr_fails_from="200", reply="", ack="1", job=job, sleep_step="100"
+        )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertGreater(100 * result.stderr.splitlines().count("slept"), 970)
 
     def test_dependabot_timeout_does_not_diagnose_a_failed_read(self) -> None:
         # From the start, and after good reads whose values are now old
@@ -169,25 +196,17 @@ class WaitLoopTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stderr.splitlines().count("slept"), 3, result.stderr)
 
-    def test_dependabot_job_without_a_thumbs_up_is_not_a_dropped_command(self) -> None:
-        # Seen in uat-automation-framework#196: the command worked with no reaction
-        job = f"in_progress {JOB_URL}"
-        result = _run(DEPENDABOT_LOOP, pr="OPEN abc123", reply="", ack="0", job=job, sleep_step="20")
-        self.assertEqual(result.returncode, 1, result.stderr)
-        self.assert_line(result, f"timeout: job still running: pr=OPEN abc123 ack=0 job={job}")
-
     def test_dependabot_total_counts_from_the_first_command(self) -> None:
         # A wait restarted 200 s after the first command has only the rest
-        job = f"in_progress {JOB_URL}"
         for first_age in (0, 200):
             with self.subTest(first_age=first_age):
                 result = _run(
-                    DEPENDABOT_LOOP, pr="OPEN abc123", reply="", ack="1", job=job, first_age=str(first_age), sleep_step="20"
+                    DEPENDABOT_LOOP, pr="OPEN abc123", reply="", ack="1", first_age=str(first_age), sleep_step="20"
                 )
                 self.assertEqual(result.returncode, 1, result.stderr)
                 waited = 20 * result.stderr.splitlines().count("slept")
                 self.assertGreater(waited, 0, result.stderr)
-                self.assertLessEqual(first_age + waited + POLL_MARGIN_SECONDS, DEPENDABOT_CAP_SECONDS)
+                self.assertLessEqual(first_age + waited + POLL_MARGIN_SECONDS, NO_JOB_CAP_SECONDS)
 
     def test_dependabot_job_is_matched_the_same_way_before_and_during_the_wait(self) -> None:
         # The lookup before the command and the loop each carry the match
@@ -201,12 +220,17 @@ class WaitLoopTest(unittest.TestCase):
     def test_deadlines_end_before_their_cap(self) -> None:
         # The deadline is checked before each sleep, so the timeout line
         # comes one sleep and one poll after it
-        loops = (("merge", MERGE_LOOP, MONITOR_CAP_SECONDS), ("dependabot", DEPENDABOT_LOOP, DEPENDABOT_CAP_SECONDS))
-        for name, loop, cap in loops:
-            with self.subTest(loop=name):
-                deadline = int(re.search(r"SECONDS \+ (\d+)", loop).group(1))
+        limits = (
+            ("merge", MERGE_LOOP, r"deadline=\$\(\(SECONDS \+ (\d+)", MONITOR_CAP_SECONDS),
+            ("dependabot, no job", DEPENDABOT_LOOP, r"limit=\$\(\(SECONDS \+ (\d+)", NO_JOB_CAP_SECONDS),
+            ("dependabot, job running", DEPENDABOT_LOOP, r"job_limit=\$\(\(SECONDS \+ (\d+)", MONITOR_CAP_SECONDS),
+        )
+        for name, loop, pattern, cap in limits:
+            with self.subTest(limit=name):
+                limit = re.search(rf"(?<![a-z_]){pattern}", loop)
+                self.assertIsNotNone(limit, f"no {name} limit in the loop")
                 interval = int(re.search(r"sleep (\d+)", loop).group(1))
-                self.assertLessEqual(deadline + interval + POLL_MARGIN_SECONDS, cap)
+                self.assertLessEqual(int(limit.group(1)) + interval + POLL_MARGIN_SECONDS, cap)
 
 
 if __name__ == "__main__":
