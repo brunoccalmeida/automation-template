@@ -1,6 +1,6 @@
 # 5. Keep "every test was seen failing" as the core's only testing principle
 
-- **Status:** Accepted
+- **Status:** Accepted; partly superseded by [ADR 0025](0025-test-scenarios-before-the-first-test.md) (the core also asks for the test scenarios before the first test)
 - **Date:** 2026-11-25
 
 ## Context
