@@ -58,7 +58,8 @@ jobs:
   # `copier copy` from this checkout and checks the generated project
   # (ADR 0001: the template is tested by rendering it). The tests need sh,
   # git, copier, curl and pdftotext and fail, never skip, without them; the
-  # Ubuntu image lists curl but not poppler-utils, which has pdftotext.
+  # Ubuntu image lists curl but not poppler-utils, which has pdftotext. The
+  # secret-scan tests download the pinned gitleaks (#221).
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 10

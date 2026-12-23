@@ -102,11 +102,12 @@ jobs:
           echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check --strict
           tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
 
-      # --log-opts=HEAD: without it gitleaks runs `git log --all`, and with
-      # fetch-depth 0 a secret on any other branch would fail every PR. This
-      # check judges what the main branch would contain. Exits 1 on any leak.
+      # Through a script, because gitleaks exits 0 when git cannot read the
+      # history (https://github.com/brunoccalmeida/automation-template/issues/221).
+      # It scans HEAD only: this check judges what the main branch would
+      # contain. The script's header lists what fails.
       - name: Scan the git history for secrets
-        run: '"$RUNNER_TEMP/gitleaks" git --log-opts=HEAD --redact --verbose .'
+        run: sh .github/scripts/scan-secrets.sh "$RUNNER_TEMP/gitleaks"
 
   # Security audit of the workflows, composite actions and dependabot.yml with
   # zizmor (docs.zizmor.sh; run it locally on ".", the same scope): template

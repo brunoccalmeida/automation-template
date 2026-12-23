@@ -123,6 +123,7 @@ ADOPTED = (
     ".github/workflows/core-checks.yml",
     ".github/scripts/check-text-encoding.sh",
     ".github/scripts/check-docs.sh",
+    ".github/scripts/scan-secrets.sh",
     ".github/scripts/apply-github-settings.sh",
     ".github/ISSUE_TEMPLATE/1-mission.yml",
     ".github/pull_request_template.md",
