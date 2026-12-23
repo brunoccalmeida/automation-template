@@ -181,6 +181,7 @@ A `logic-gap` or `red-not-seen` entry under **fixed** or **false negatives** als
 - **A row quotes the checkbox,** whole or by enough opening words to name only that one. Markdown marks and case do not count.
 - **It proves that a row exists,** not that it is true: that is the self-check's part, then the reviewer's. It cannot see an ask written outside a checkbox; when an issue has none, it says that it had nothing to check in it.
 - **An issue that is only referenced** (`Refs #N`) is not read.
+- **The self-checks read the draft and the commit messages too,** not only the diff: 16 of the 93 `unverified-claim` findings in the spike (section 2) were in a commit message, an issue comment or the mission record.
 - **The reviewer does not receive the draft,** so its measured input stays the same.
 - **It needs `gh` with access to the issue,** besides `sh` and `awk`. An issue it cannot read is exit 2, never a pass.
 

@@ -193,6 +193,27 @@ class CheckIssueItemsTest(unittest.TestCase):
         self.assert_passes(self.check(record(ROWS), i1=issue))
         self.assert_rejected(self.check(record(ROWS), i1=issue + "- [ ] Real\n"), '"Real"')
 
+    def test_a_comment_mark_in_a_code_span_is_text(self) -> None:
+        for span in ("`<!--`", "`` a`<!-- ``", "a ` and `<!--`", "`<!--` and `-->`"):
+            with self.subTest(span=span):
+                issue = f"- [ ] Strip {span} marks\n- [ ] Second\n"
+
+                self.assert_rejected(self.check(record("| Strip | x |\n"), i1=issue), '"Second"')
+                self.assert_passes(self.check(record(f"| Strip {span} marks | x |\n| Second | y |\n"), i1=issue))
+
+    def test_a_whole_comment_in_a_code_span_is_text(self) -> None:
+        for box in ("Keep `<!-- a -->` here", "Keep `` b`<!-- a --> `` here"):
+            with self.subTest(box=box):
+                self.assert_rejected(self.check(record("| z | x |\n"), i1=f"- [ ] {box}\n"), f'"{box}"')
+
+    def test_a_comment_after_a_code_span_is_still_a_comment(self) -> None:
+        for issue in ("- [ ] Use `x` <!-- - hidden -->\n", "- [ ] Use `x <!-- hidden -->\n"):
+            with self.subTest(issue=issue):
+                run = self.check(record("| z | x |\n"), i1=issue)
+
+                self.assert_rejected(run, "no row")
+                self.assertNotIn("hidden", run.stderr)
+
     def test_reads_only_the_table_under_its_heading(self) -> None:
         self.assert_rejected(self.check(record(ROWS, heading="## Sources"), i1=ISSUE), "Issue items")
         hidden = record("").replace("None.", f"| Item | Where |\n| --- | --- |\n{ROWS}")

@@ -98,8 +98,22 @@ function plain(text) {
   return text
 }
 
-# The line as rendered: "" inside a code block, HTML comments cut out
-function rendered(line,    text, at, mark) {
+# The end of the code span that mark opened, or 0: a run of the same length
+function closing(rest, mark,    end) {
+  end = 0
+  while (match(rest, /`+/)) {
+    end += RSTART + RLENGTH - 1
+    if (RLENGTH == length(mark)) return end
+    rest = substr(rest, RSTART + RLENGTH)
+  }
+  return 0
+}
+
+# The line as rendered: "" inside a code block, HTML comments cut out.
+# As in CommonMark, a comment mark is text in a code span, and only one that
+# starts the line opens a comment that this line does not end. A span or an
+# inline comment over two lines is read as text, so a checkbox is never lost
+function rendered(line,    text, at, mark, rest) {
   if (!comment && match(line, /^[ \t]*(```+|~~~+)/)) {
     mark = trim(substr(line, RSTART, RLENGTH))
     if (fence == "") fence = mark
@@ -115,8 +129,20 @@ function rendered(line,    text, at, mark) {
       comment = 0
     } else {
       if (!(at = index(line, "<!--"))) { text = text line; break }
+      if (match(line, /`+/) && RSTART < at) {
+        mark = substr(line, RSTART, RLENGTH)
+        rest = substr(line, RSTART + RLENGTH)
+        text = text substr(line, 1, RSTART + RLENGTH - 1)
+        if (at = closing(rest, mark)) {
+          text = text substr(rest, 1, at)
+          rest = substr(rest, at + 1)
+        }
+        line = rest
+        continue
+      }
       text = text substr(line, 1, at - 1)
       line = substr(line, at + 4)
+      if (text ~ /[^ \t]/ && !index(line, "-->")) { text = text "<!--" line; break }
       comment = 1
     }
   }
