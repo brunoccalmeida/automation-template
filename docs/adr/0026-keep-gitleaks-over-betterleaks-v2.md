@@ -27,7 +27,8 @@ The last column disables `generic-password` and `generic-credential-uri`.
 | --- | --- | --- |
 | Secret committed and then deleted | Fails, value redacted | Fails, value redacted |
 | Secret only on another branch | Passes, as intended | Passes, as intended |
-| Secret only in a merge commit, in a commit message or in a UTF-16 file | Not found | Not found |
+| Secret only in a merge commit or in a commit message | Not found | Not found; found with `--include=merges,commit-messages` |
+| Secret in a UTF-16 file | Not found | Not found |
 | History that cannot be read (missing object, unknown revision) | **Passes** (#221) | Fails |
 | Ignore by comment | `gitleaks:allow` | `gitleaks:allow` and `betterleaks:allow` |
 | Ignore file | `.gitleaksignore`, read on its own, tied to the commit | `.betterleaksignore`, only with `--ignore-file`, tied to the value; a missing file is an error |
@@ -41,7 +42,7 @@ The last column disables `generic-password` and `generic-credential-uri`.
 
 ## Alternatives
 
-- **Move now and ignore each fake password.** It adds the database URL detection, but every new test password fails a pull request until it is ignored.
+- **Move now and ignore each fake password.** It adds the database URL detection. The first round is 59 distinct values behind the 111 findings, 43 of them the hashes gitleaks flags too, but every new test password fails a pull request until it is ignored.
 - **Run both scanners.** The noise of Betterleaks would still decide the gate, with two tools to bump by hand.
 - **A Betterleaks configuration of our own.** It could tune the password rules, but the template would then maintain detection rules, and nothing yet shows a need that pays for it.
 
