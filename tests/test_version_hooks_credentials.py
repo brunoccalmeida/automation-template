@@ -102,7 +102,14 @@ class VersionHooksCredentialsTest(unittest.TestCase):
             config += f'[core]\n\taskPass = "{self.askpass()}"\n'
         global_config = self.directory / "gitconfig"
         global_config.write_text(config, encoding="utf-8", newline="\n")
-        return {"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": global_config.as_posix()}
+        return {
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "GIT_CONFIG_GLOBAL": global_config.as_posix(),
+            # Asking is allowed unless the hook itself forbids it, whatever
+            # the machine running the tests exports
+            "GIT_TERMINAL_PROMPT": "1",
+            "GCM_INTERACTIVE": "true",
+        }
 
     def askpass(self) -> str:
         return self.script("askpass.sh", f"echo 'askpass window' >>'{self.prompts.as_posix()}'\necho wrong\n")

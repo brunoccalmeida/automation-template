@@ -72,7 +72,7 @@ fi
 #   no "GUI or TTY prompts" and returns an error if it needs one
 #   (https://github.com/git-ecosystem/git-credential-manager/blob/main/docs/environment.md#gcm_interactive).
 # Helpers still run, so a stored credential works; a helper other than Git
-# Credential Manager that asks on its own is not covered. git's own
+# Credential Manager that asks on its own is not covered, nor is ssh (#216). git's own
 # credential.interactive=false is not used: git reads it only since 2.47.
 # git's error goes to stderr.
 published=$(GIT_TERMINAL_PROMPT=0 GIT_ASKPASS='' GCM_INTERACTIVE=false git ls-remote "$repository" HEAD | tr -d '\r' |
