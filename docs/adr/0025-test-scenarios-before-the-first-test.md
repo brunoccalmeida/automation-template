@@ -19,7 +19,7 @@ Facts, read in the source text on 2026-12-23:
 
 1. **`core.md` asks for the scenarios before the first test,** from three groups: unusual input; timing, concurrency or earlier state; environment or external failure. It passes the bar of ADR 0005: it names no stack, and a test seen failing proves nothing about a case nobody thought of.
 2. **Only what applies is listed,** and text-only changes are exempt, so the list does not become a form to fill in.
-3. **The smallest case that shows the cause, and the oldest and newest supported versions** when the project does not control the version (*judgment call*, resting on the two sources above for each end).
+3. **The smallest case that shows the cause, on the version the project runs on.** Only code published to run on versions the project does not choose also covers the oldest and the newest supported ones: there, no single version is the one in use (*judgment call*, resting on the two sources above for each end).
 4. **An escaped `logic-gap` or `red-not-seen` records `missed` and `stage`,** right before its class, so the expiry count reads the entry as before. A script checks the fields before the pull request opens; the values are in the [plugin README](../../plugins/mission/README.md#why-a-defect-escaped).
 5. **A warning about behavior is dismissed only with a measurement or a source,** and the user is told before the pull request opens.
 

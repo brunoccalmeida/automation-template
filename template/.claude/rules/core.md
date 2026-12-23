@@ -30,9 +30,9 @@ scenarios that apply, from three groups:
 - environment or external failure.
 
 List only the ones that apply; when none does, one line says why. A text-only change
-needs no list. Test each with the smallest case that shows the cause. When the project
-does not control the version its code runs on, cover at least the oldest and the newest
-supported versions.
+needs no list. Test each with the smallest case that shows the cause, on the version the
+project runs on. Only when the code is published to run on versions the project does not
+choose, also cover the oldest and the newest supported ones.
 
 ## Every test was seen failing
 
