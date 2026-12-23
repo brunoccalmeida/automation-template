@@ -202,6 +202,16 @@ class ScanSecretsTest(unittest.TestCase):
         self.assertEqual(len(self._git("log", "-1", "--format=%P").split()), 3)
         self.assertOneLeak(self._scan(), "added.txt")
 
+    def test_a_secret_older_than_a_merge_of_three_parents_fails(self) -> None:
+        # In the remerge format git prints a warning among the diffs for each
+        # of these merges, and gitleaks has to go on reading after it
+        self._commit("a.txt", f"value: {FAKE_SECRET}\n")
+        self._commit("a.txt", "clean\n")
+        self._branches("one", "two")
+        self._git("merge", "-q", "--no-edit", "one", "two")
+        self.assertIn("Skipping remerge-diff", self._git("log", "-p", "--diff-merges=remerge", "-1"))
+        self.assertOneLeak(self._scan(), "a.txt")
+
     def test_clean_merges_pass(self) -> None:
         self._branches("one", "two", "three")
         self._git("merge", "-q", "--no-edit", "one")
