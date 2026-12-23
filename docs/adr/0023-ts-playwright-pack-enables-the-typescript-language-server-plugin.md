@@ -1,6 +1,6 @@
 # 23. The ts-playwright pack enables the TypeScript language server plugin
 
-- **Status:** Accepted
+- **Status:** Accepted; the install command quoted in Context is no longer the one in the generated README: since 2026-12-22 it installs the server alone, after `npm ci`, because an unpinned global `typescript` is now version 7, which the server cannot load ([#205](https://github.com/brunoccalmeida/automation-template/issues/205))
 - **Date:** 2026-12-12
 
 ## Context
