@@ -468,16 +468,21 @@ class PackQuestionsTest(unittest.TestCase):
         # The plugin gives the agent type errors after each edit (#115); the
         # project setting turns it on but installs neither the plugin nor the
         # server, so the README carries both steps (Claude Code docs,
-        # "Choose an install scope" and "Code intelligence")
+        # "Choose an install scope" and "Code intelligence"). The server is
+        # installed alone and uses the project's TypeScript, so npm ci runs
+        # first: a global TypeScript 7 has no lib/tsserver.js to load (#205)
         with tempfile.TemporaryDirectory() as tmp:
             project = Path(tmp) / "project"
             _generate(project, "[api]")
             settings = json.loads((project / ".claude" / "settings.json").read_text(encoding="utf-8"))
             self.assertIs(settings.get("enabledPlugins", {}).get("typescript-lsp@claude-plugins-official"), True, f"typescript-lsp not enabled: {settings.get('enabledPlugins')}")
             readme = (project / "README.md").read_text(encoding="utf-8")
-            for step in ("npm install -g typescript-language-server typescript", "claude plugin install typescript-lsp@claude-plugins-official --scope project"):
+            for step in ("npm install -g typescript-language-server", "claude plugin install typescript-lsp@claude-plugins-official --scope project"):
                 with self.subTest(step=step):
-                    self.assertIn(step, readme)
+                    self.assertIn(step, readme.splitlines())
+            with self.subTest(step="npm ci"):
+                paragraph = next(line for line in readme.splitlines() if "turns on the `typescript-lsp` plugin" in line)
+                self.assertIn("run `npm ci` in the clone first", paragraph)
 
     def test_without_a_pack_no_pack_file_is_rendered(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

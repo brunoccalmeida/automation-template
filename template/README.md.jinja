@@ -24,10 +24,10 @@ In CI, set `BASE_URL` as an Actions variable of the repository. The `audit` job 
 
 A command run by a Claude Code tool gets the `dot` reporter (one character per test, failures in full); a terminal gets `list`.
 
-The project turns on the `typescript-lsp` plugin, which gives Claude Code the type errors of each file it edits. The setting does not install it: once per machine, install the language server, then the plugin once per clone, and run `/reload-plugins` in an open session:
+The project turns on the `typescript-lsp` plugin, which gives Claude Code the type errors of each file it edits. The setting does not install it. To use it, run `npm ci` in the clone first, because the language server uses the project's TypeScript and does not start without it. Then install the language server once per machine and the plugin once per clone, and run `/reload-plugins` in an open session:
 
 ```sh
-npm install -g typescript-language-server typescript
+npm install -g typescript-language-server
 claude plugin install typescript-lsp@claude-plugins-official --scope project
 ```
 
