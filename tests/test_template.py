@@ -96,8 +96,8 @@ FLAKY_TRIAGE_EVAL_SKILL = "evals/flaky-triage/skills/flaky-triage/SKILL.md"
 # docs, "Audit Rules", dependabot-cooldown)
 MIN_COOLDOWN_DAYS = 7
 # The parts of the mission record that close-mission writes in the PR body
-# (plugins/mission/skills/close-mission/SKILL.md, step 6)
-PR_RECORD_SECTIONS = ("Decisions", "Sources", "How the RED was seen", "Reviewer findings")
+# (plugins/mission/skills/close-mission/SKILL.md, steps 5 and 6)
+PR_RECORD_SECTIONS = ("Issue items", "Decisions", "Sources", "How the RED was seen", "Reviewer findings")
 REVIEWER_LISTS = ("Self-check", "Fixed", "False positives", "False negatives")
 # Tools, languages and stack-specific settings the core must not name (ADR
 # 0003: "The core never names a stack, a tool or a target type"). Whole
