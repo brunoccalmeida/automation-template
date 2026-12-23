@@ -35,7 +35,6 @@ GITLEAKS_VERSION = "8.30.1"
 GITLEAKS_ARCHIVES = {
     ("Linux", "x86_64"): ("linux_x64.tar.gz", "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"),
     ("Windows", "AMD64"): ("windows_x64.zip", "d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e"),
-    ("Darwin", "arm64"): ("darwin_arm64.tar.gz", "b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5"),
 }
 # Fake, and split so that this file does not trip the scan it tests
 FAKE_SECRET = "ghp_" + "x9Kq2LmZ7vRt4WbN8cYd3HfJ6gPs1QaTe5Uo"
@@ -84,6 +83,11 @@ class ScanSecretsTest(unittest.TestCase):
         self.tmp = Path(tmp.name)
         self.repository = self.tmp / "repository"
         self.repository.mkdir()
+        # The machine's Git config stays out: a safe.directory = * there would
+        # turn off the ownership check
+        config = self.tmp / "gitconfig"
+        config.touch()
+        self.env = {**os.environ, "GIT_CONFIG_GLOBAL": str(config), "GIT_CONFIG_NOSYSTEM": "1"}
         self._git("init", "-q")
         for name, value in {
             "user.name": "test", "user.email": "test@example.invalid", "commit.gpgsign": "false", "core.autocrlf": "false",
@@ -92,7 +96,8 @@ class ScanSecretsTest(unittest.TestCase):
 
     def _git(self, *args: str) -> str:
         result = subprocess.run(
-            ["git", *args], cwd=self.repository, check=True, capture_output=True, text=True, timeout=TIMEOUT_SECONDS
+            ["git", *args],
+            cwd=self.repository, env=self.env, check=True, capture_output=True, text=True, timeout=TIMEOUT_SECONDS,
         )
         return result.stdout.strip()
 
@@ -104,7 +109,7 @@ class ScanSecretsTest(unittest.TestCase):
     def _scan(self, gitleaks: str | None = None, **env: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [SH, str(SCRIPT), gitleaks or self.gitleaks.as_posix()],
-            cwd=self.repository, env={**os.environ, **env}, capture_output=True, text=True, timeout=TIMEOUT_SECONDS,
+            cwd=self.repository, env={**self.env, **env}, capture_output=True, text=True, timeout=TIMEOUT_SECONDS,
         )
 
     def assertIncomplete(self, result: subprocess.CompletedProcess[str], cause: str) -> None:
