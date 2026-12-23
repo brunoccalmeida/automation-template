@@ -27,6 +27,7 @@ A long context also **worsens the answer**: a rule lost in a large file is follo
 | Web documentation by section: the list of headings, then, in full, the sections that answer the question and the ones they refer to for it, not the rest of the page; a long read goes to `mission:researcher` | Context is finite, so the aim is "the smallest possible set of high-signal tokens". Reading too little costs too: Anthropic's prompt for reading only "the few lines or the one section you need" cut cost in its tests but "slightly lowered scores on web research", so the sections a decision rests on are read whole (our judgment). A subagent keeps a long read, such as "fetching documentation", out of the chat | [context engineering][ce] · [prompting Opus 5.6][o56] · [costs][costs] |
 | A CLI before an MCP server | A CLI adds no tool listing to the context | [costs][costs] |
 | A subagent only for parallel independent work, verbose output, or a reviewer that has not seen the code | Each subagent starts from zero (gathers again the context the conversation already had) and adds requests. Delegating does not make the answer better | [best practices][bp] · [costs][costs] |
+| After a change of model, audit the instruction files (`/doctor prompt-audit`) for rules written for the old one | A rule written for one model can hurt on the next: "A rule like 'sacrifice grammar' can make Opus 5.6's replies hard to read", and "`/doctor prompt-audit` can find rules like that for you" | [getting the most out of Opus 5.6][g56] |
 | Specific requests (file, function, done criterion) | A vague request triggers a wide sweep of the code | [costs][costs] |
 
 ## How to measure
@@ -44,3 +45,4 @@ Record the before and after, with the date and the mission, in the pull request 
 [pc]: https://code.claude.com/docs/en/prompt-caching
 [ce]: https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents
 [o56]: https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-opus-5-6#keep-research-focused
+[g56]: https://claude.dev/blog/getting-the-most-out-of-opus-5-6/
