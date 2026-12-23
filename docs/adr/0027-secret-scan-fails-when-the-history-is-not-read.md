@@ -18,7 +18,7 @@ A check that cannot finish should not pass: [CWE-636](https://cwe.mitre.org/data
 
 ## Decision
 
-1. **A shared script, `.github/scripts/scan-secrets.sh`, runs gitleaks and fails on either log line,** with `--log-level=debug` so that the second one is printed. The debug level prints no secret value; the trace level does.
+1. **A shared script, `.github/scripts/scan-secrets.sh`, runs gitleaks and fails on either log line,** with `--log-level=debug` so that the second one is printed. The other debug lines are dropped before anything is shown: they print the text gitleaks decodes, and a base64 token came out in clear in spite of `--redact`.
 2. **`tests/test_scan_secrets.py` runs it with the pinned gitleaks,** because the two lines are not a documented interface. The test fails when its version or Linux hash differs from the job's.
 3. **A harmless git warning fails the job too:** what comes after it may be unread (*judgment call*).
 

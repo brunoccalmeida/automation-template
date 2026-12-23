@@ -10,6 +10,7 @@ fail here.
 Run: python3 -m unittest discover -s tests -v
 """
 
+import base64
 import hashlib
 import io
 import os
@@ -137,6 +138,22 @@ class ScanSecretsTest(unittest.TestCase):
         self.assertIn("a.txt", result.stdout)
         self.assertNotIn(FAKE_SECRET, result.stdout + result.stderr)
         self.assertNotIn(INCOMPLETE, result.stderr)
+
+    def test_an_encoded_secret_fails_with_the_value_redacted(self) -> None:
+        # gitleaks decodes base64, and its debug log prints what it decoded
+        encoded = base64.b64encode(FAKE_SECRET.encode()).decode()
+        self._commit("a.txt", f"value: {encoded}\n")
+        result = self._scan()
+        self.assertEqual(result.returncode, 1, f"missed the secret:\n{result.stdout}{result.stderr}")
+        self.assertIn("leaks found: 1", result.stderr)
+        self.assertNotIn(FAKE_SECRET, result.stdout + result.stderr)
+        self.assertNotIn(encoded, result.stdout + result.stderr)
+
+    def test_content_that_quotes_the_log_lines_passes(self) -> None:
+        # The debug log prints decoded content, which must not count as a sign
+        for sign in ("stderr is not empty", "command aborted"):
+            self._commit("a.txt", base64.b64encode(f"{sign}, says the log".encode()).decode() + "\n")
+        self.assertComplete(self._scan())
 
     def test_a_revision_that_does_not_exist_fails(self) -> None:
         # No commit yet, so HEAD names nothing

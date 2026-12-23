@@ -23,15 +23,18 @@
 #
 # --log-opts=HEAD: without it gitleaks runs `git log --all`, and with a full
 # checkout a secret on any other branch would fail every pull request.
-# --redact keeps a found secret out of the log; the debug level prints none
-# (the trace level does).
+# --redact does not cover the debug lines, which print the text gitleaks
+# decodes (base64, percent, unicode), secrets included: only "command
+# aborted" is kept of them.
 
 [ $# -eq 1 ] || { echo "usage: scan-secrets.sh <gitleaks>" >&2; exit 2; }
 
-# The findings (stdout) go straight to the output; the log (stderr) is kept
+# The findings (stdout) go straight to the output; the log (stderr) is kept.
+# A log line is "<time> <level> <message>"
 exec 3>&1
-log=$("$1" git --log-opts=HEAD --redact --verbose --no-color --log-level=debug . 2>&1 >&3)
+log=$("$1" git --log-opts=HEAD --redact --verbose --log-level=debug . 2>&1 >&3)
 status=$?
+log=$(printf '%s\n' "$log" | sed '/^[^ ]* DBG /{/^[^ ]* DBG command aborted /!d;}')
 printf '%s\n' "$log" >&2
 
 case $log in
