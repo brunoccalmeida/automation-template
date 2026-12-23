@@ -19,6 +19,21 @@ role to its real value: a command, a branch, a check or a path.
 | `gate` | The single CI check the branch ruleset requires |
 | `session-summary` | The file with the project state and the next mission |
 
+## Test scenarios before the first test
+
+A test seen failing proves what it asserts, not that the right case was thought of. So,
+before the first test of a change in behavior, list in the issue or the pull request the
+scenarios that apply, from three groups:
+
+- unusual input;
+- timing, concurrency or earlier state;
+- environment or external failure.
+
+List only the ones that apply; when none does, one line says why. A text-only change
+needs no list. Test each with the smallest case that shows the cause. When the project
+does not control the version its code runs on, cover at least the oldest and the newest
+supported versions.
+
 ## Every test was seen failing
 
 A test that never failed proves nothing.
