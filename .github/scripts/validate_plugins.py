@@ -15,6 +15,9 @@ lose ``disable-model-invocation``.
 Not checked here: the plugin directory findings (``directory``), which the CLI
 itself says do not change the result, and its advice.
 
+On Windows, a ``UnicodeDecodeError`` here means that ``claude.exe`` is missing
+(an incomplete local install): run ``npm ci --prefix tools/claude-cli``.
+
 Usage: python3 .github/scripts/validate_plugins.py [path-to-claude-cli]
 Exit code 0 = valid; 1 = problems found, each printed; 2 = no usable report.
 """

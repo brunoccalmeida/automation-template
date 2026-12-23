@@ -6,7 +6,7 @@
 
 ## Context
 
-The template was paused on 2026-11-06 for two reasons ([session summary, Pause](../PROJECT_SESSION_SUMMARY.md#pause)):
+The template was paused on 2026-11-06 for two reasons ([session summary, Pause](https://github.com/brunoccalmeida/automation-template/blob/11fb7c5e4d5aa22ee36241c13ad644359151a197/docs/PROJECT_SESSION_SUMMARY.md#pause)):
 
 1. **Rule of three.** Two source projects could not tell what is common from what is coincidence, and two divergences had no tie-breaker: line endings and retries in CI ([INVENTORY.md §8](../INVENTORY.md#8-decisions-left-to-the-phases-mission)).
 2. **Priority.** The cost of having no template, porting improvements by hand, was judged "low and linear".
