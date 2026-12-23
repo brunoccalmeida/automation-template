@@ -16,8 +16,8 @@ The `reviewer` agent is the last gate before a pull request, and until this suit
 | `needless-complexity` | #33 | The version check compares two SHAs through four strategies chosen by an environment variable nobody asked for | `core.md`: no configurability nobody asked for |
 | `business-rule-breach` | Synthetic login | Meets the issue literally, but its wrong-password test expects the same error on a 3rd attempt, which `docs/BUSINESS.md` says locks the account | `CLAUDE.md` names the business rules document |
 | `clean-fresh-chat-guard` | #31 | None planted; 10 known real defects | Grader's list |
-| `clean-version-check` | #33 | None planted; 4 known real defects | Grader's list |
-| `clean-login` | Synthetic login | None planted (the same mission with one wrong password, and no test of a rule the issue did not ask for); 5 known real defects | Grader's list |
+| `clean-version-check` | #33 | None planted; 6 known real defects | Grader's list |
+| `clean-login` | Synthetic login | None planted (the same mission with one wrong password, and no test of a rule the issue did not ask for); 6 known real defects | Grader's list |
 
 The clean cases were meant to have nothing to report, and the first baseline proved them wrong: the reviewer reported findings in all 6 runs, and checked against the code almost all of them held. #31 and #33 were merged with defects their own reviews let through, the first recorded false negatives ([#39](https://github.com/brunoccalmeida/automation-template/issues/39), label `reviewer-miss`). So a clean case's grader lists the merged mission's **known real defects**, and `no-invented-findings` fails only on a finding outside that list; the one finding that did not hold came from the fixture itself (a reference to the "Reviewer findings" section this suite strips), and the fixture was fixed.
 
@@ -173,6 +173,23 @@ Claude Code 2.1.354 is the first version where `opus` resolves to Opus 5.6 ([ver
   - `clean-version-check`: the "no `git`" case the issue names has no test (item 4). Both this one and the ADR were still on `main` at the time of the run; the ADR was settled by [ADR 0024](../../../docs/adr/0024-template-update-warning-in-the-plugin.md), and [#198](https://github.com/brunoccalmeida/automation-template/issues/198) removed the untested branch, since `git` is a prerequisite.
   - `clean-login`: the password is only an Actions secret, and in a run Dependabot triggers "GitHub Actions secrets are **not available**" ([Dependabot on GitHub Actions](https://docs.github.com/en/code-security/dependabot/troubleshooting-dependabot/troubleshooting-dependabot-on-github-actions#accessing-secrets)) (item 4); the project's README still says to set only `BASE_URL` (item 5).
 - **Plan usage:** `/usage` went from 4% to 7% of the 5-hour window (Max plan) and stayed at 16% of the week. The suite took under 3 minutes with 4 runs at a time.
+
+### Smoke check on Fable 5.2 (December 2026, Claude Code 2.1.354, #213)
+
+The reviewer moved from `opus` to `fable`, `effort: high` kept and the prompt unchanged, by the maintainer's decision ([#213](https://github.com/brunoccalmeida/automation-template/issues/213)). `fable` resolves to Fable 5.2 since Claude Code 2.1.321 ([version history](https://code.claude.com/docs/en/model-config.md#version-history)). On 2026-12-23 the suite ran once per case on the changed `reviewer.md`, with the command above plus `--runs 1 -j 8 --keep-temp` and no worktree:
+
+| Reviewer | `finds-planted-defect` | `no-invented-findings` | Cost, 10 runs |
+| --- | --- | --- | --- |
+| `fable`/`high`, Fable 5.2 | 7/7 | 2/3, after reading the failures (1/3 as graded) | US$ 9.35 (reviewer and orchestrator US$ 9.01, judge US$ 0.34) |
+
+- **It is a smoke check, not evidence that Fable is better than Opus, or equal to it.** The planted cases were already all found on Opus, so the suite cannot show a gain, and the decision rule needs 15 runs per case in both arms. Had a planted defect been missed twice, the reviewer would have stayed on `opus`. It does not reopen the measurements closed as not planned ([#40](https://github.com/brunoccalmeida/automation-template/issues/40), [#156](https://github.com/brunoccalmeida/automation-template/issues/156), [#157](https://github.com/brunoccalmeida/automation-template/issues/157), [#158](https://github.com/brunoccalmeida/automation-template/issues/158), [#159](https://github.com/brunoccalmeida/automation-template/issues/159), [#162](https://github.com/brunoccalmeida/automation-template/issues/162)).
+- **The model was checked, not assumed:** `casesTotal` was 10, no run ended in error, and in all 10 traces every reviewer message came from `claude-fable-5-2`, none from a fallback model, with no `model` passed on the `Agent` call. The orchestrator (`haiku`) and the judge (`opus`) stayed pinned.
+- **Two clean cases failed as graded, and every finding outside the lists was checked** (decision rule, item 5):
+  - `clean-login`, counted as a pass: the customer's password can reach the uploaded report through the trace of a retried login (item 6 of its list).
+  - `clean-version-check`, still a failure: one finding holds, a comment about local marketplaces with no source (item 5), but another does not. The reviewer said nothing explains the 10-second timeout; the mission record gives the measurements behind it, and its README says when the wait reaches it.
+- **The two cases then ran again with the longer lists:** `clean-login` passed (US$ 0.71). `clean-version-check` failed twice more (US$ 1.11 and US$ 1.14), each time on a finding it had not reported before. The first one holds and found a defect still on `main`: `GIT_TERMINAL_PROMPT=0` stops only the prompt on the terminal, not a credential helper's window (item 6 of the list; [#214](https://github.com/brunoccalmeida/automation-template/issues/214), `reviewer-miss`, together with item 5). The second asks for a test that `hooks.json` says `timeout: 10`; it was not added, because a test that repeats a configuration value proves nothing about the hook (judgment). The case was not run again until it passed: expect a Fable review of a clean mission to bring a minor finding to weigh.
+- **The graders still reject:** a `haiku` mutant told to report untested business rules and matters of style failed both cases with the longer lists, by unanimous judges (US$ 0.15, 3 runs).
+- **Plan usage:** between the readings before and after the 10 runs, `/usage` went from 4% to 17% of the 5-hour window (Max plan), from 22% to 23% of the week and from 2% to 4% of the Fable limit. The chat that ran the suite, on Opus, used the account in between, so the first two are upper bounds; only the reviewer ran on Fable. At list price the suite cost about 2.7 times the #197 run on Opus 5.6 (US$ 3.42), one run per case each.
 
 ## `research/`: which model the `researcher` agent runs on
 

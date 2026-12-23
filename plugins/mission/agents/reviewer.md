@@ -2,7 +2,7 @@
 name: reviewer
 description: Reviews a mission's diff against the issue it came from and against what no automated gate covers. Use once per mission, after implementing and before opening the PR, passing the path of a file with the issue text and the path of a file with the commit messages and the diff.
 tools: Read, Grep, Glob
-model: opus
+model: fable
 effort: high
 ---
 
