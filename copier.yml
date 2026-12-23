@@ -17,34 +17,36 @@ project_name:
 # when they already exist, so copier update never overwrites what the project
 # wrote in them. The rest of template/ belongs to the template and is updated
 # by copier update; the project adds its own files instead of editing those.
+# Anchored with a leading slash: patterns follow gitignore rules, and a bare
+# README.md would also skip the template's docs/ai-workflow/README.md
 _skip_if_exists:
-  - README.md
-  - CLAUDE.md
-  - docs/PROJECT_SESSION_SUMMARY.md
-  - docs/KNOWN_ISSUES.md
-  - docs/BUSINESS.md
-  - docs/adr/README.md
+  - /README.md
+  - /CLAUDE.md
+  - /docs/PROJECT_SESSION_SUMMARY.md
+  - /docs/KNOWN_ISSUES.md
+  - /docs/BUSINESS.md
+  - /docs/adr/README.md
   # The project adds its own jobs to the gate's needs and its own ecosystems
   # to Dependabot, which reads a single file (ADR 0012)
-  - .github/workflows/ci.yml
-  - .github/dependabot.yml
+  - /.github/workflows/ci.yml
+  - /.github/dependabot.yml
   # A pack is a walking skeleton (ADR 0002): the project grows every one of
   # its files (dependencies, variables, projects, rules, the smoke itself,
   # which ADR 0003 expects to be replaced), so the pack renders them once
-  - package.json
-  - package-lock.json
-  - .node-version
-  - .gitignore
-  - .prettierrc.json
-  - .prettierignore
-  - .env.example
-  - tsconfig.json
-  - eslint.config.mjs
-  - playwright.config.ts
-  - osv-scanner.toml
-  - "src/**"
-  - "scripts/**"
-  - "tests/**"
+  - /package.json
+  - /package-lock.json
+  - /.node-version
+  - /.gitignore
+  - /.prettierrc.json
+  - /.prettierignore
+  - /.env.example
+  - /tsconfig.json
+  - /eslint.config.mjs
+  - /playwright.config.ts
+  - /osv-scanner.toml
+  - "/src/**"
+  - "/scripts/**"
+  - "/tests/**"
 
 # Each pack's files, left out of a project that did not choose it, and each
 # test type's files, left out when the type is not chosen. Patterns are

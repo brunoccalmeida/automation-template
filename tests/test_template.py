@@ -51,6 +51,24 @@ PROJECT_OWNED = (
     ".github/workflows/ci.yml",
     ".github/dependabot.yml",
 )
+# The same, for the files the ts-playwright pack adds: every one of them (ADR
+# 0014, decision 3), with one file for each folder
+PACK_PROJECT_OWNED = (
+    "package.json",
+    "package-lock.json",
+    ".node-version",
+    ".gitignore",
+    ".prettierrc.json",
+    ".prettierignore",
+    ".env.example",
+    "tsconfig.json",
+    "eslint.config.mjs",
+    "playwright.config.ts",
+    "osv-scanner.toml",
+    "src/README.md",
+    "scripts/check-dependency-ignores.ts",
+    "tests/README.md",
+)
 PROJECT_TEXT = "# Written by the project\n"
 # Answers to the contract questions, and the value each one renders in the
 # CLAUDE.md contracts table, by role. The commands name no tool, so the
@@ -529,12 +547,15 @@ class GeneratedProjectTest(unittest.TestCase):
         self.assertTrue(gitattributes.is_file(), ".gitattributes not rendered")
         self.assertIn("* text=auto eol=lf", gitattributes.read_text(encoding="utf-8").splitlines())
 
-    def test_copier_update_keeps_the_files_the_project_owns(self) -> None:
+    def test_copier_update_changes_only_the_files_the_template_owns(self) -> None:
         # The project fills these in; _skip_if_exists renders them once and
         # skips them when they already exist (Copier docs, "Configuring a
         # template"). This runs the real copier update between two tagged
         # template versions that both change those files, from a copy of this
-        # checkout, so it covers uncommitted changes too
+        # checkout, so it covers uncommitted changes too. The pack renders
+        # the core's files and its own, so one project covers both
+        project_owned = (*PROJECT_OWNED, *PACK_PROJECT_OWNED)
+        template_owned = [path for path in DOCUMENTS if path not in PROJECT_OWNED]
         with tempfile.TemporaryDirectory() as tmp:
             template, project = Path(tmp) / "template", Path(tmp) / "project"
             template.mkdir()
@@ -543,14 +564,14 @@ class GeneratedProjectTest(unittest.TestCase):
             _run(*GIT, "init", "-q", cwd=template)
             _commit(template, "v1")
             _run(*GIT, "tag", "v1.0.0", cwd=template)
-            _run(COPIER, "copy", "--defaults", "--data", f"project_name={PROJECT_NAME}", str(template), str(project))
+            _run(COPIER, "copy", "--defaults", "--data", f"project_name={PROJECT_NAME}", "--data", "pack=ts-playwright", str(template), str(project))
             _run(*GIT, "init", "-q", cwd=project)
             _commit(project, "generated")
-            for path in PROJECT_OWNED:
+            for path in project_owned:
+                self.assertTrue((project / path).is_file(), f"{path} not rendered")
                 (project / path).write_text(PROJECT_TEXT, encoding="utf-8")
             _commit(project, "filled in by the project")
-            template_owned = "docs/FLAKY_TESTS.md"
-            for path in (*PROJECT_OWNED, template_owned):
+            for path in (*project_owned, *template_owned):
                 with (template / _template_source(path)).open("a", encoding="utf-8") as source:
                     source.write(TEMPLATE_CHANGE)
             _commit(template, "v1.1")
@@ -558,11 +579,13 @@ class GeneratedProjectTest(unittest.TestCase):
 
             _run(COPIER, "update", "--defaults", cwd=project)
 
-            self.assertTrue(
-                (project / template_owned).read_text(encoding="utf-8").endswith(TEMPLATE_CHANGE),
-                f"copier update did not bring the new version of {template_owned}",
-            )
-            for path in PROJECT_OWNED:
+            for path in template_owned:
+                with self.subTest(path=path):
+                    self.assertTrue(
+                        (project / path).read_text(encoding="utf-8").endswith(TEMPLATE_CHANGE),
+                        f"copier update did not bring the new version of {path}",
+                    )
+            for path in project_owned:
                 with self.subTest(path=path):
                     self.assertEqual((project / path).read_text(encoding="utf-8"), PROJECT_TEXT, f"copier update changed {path}")
 
