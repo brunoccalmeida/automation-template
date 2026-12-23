@@ -1,4 +1,4 @@
-"""Tests for .github/scripts/scan-secrets.sh (#221).
+"""Tests for .github/scripts/scan-secrets.sh (#221, #223).
 
 The script is template-owned and shared with every generated project (held
 identical by tests/test_template.py), so the tests run this repository's copy.
@@ -106,6 +106,28 @@ class ScanSecretsTest(unittest.TestCase):
         self._git("add", "-A")
         self._git("commit", "-q", "-m", f"Change {name}")
 
+    def _branches(self, *names: str) -> None:
+        """Commit shared.txt on the current branch, then a change of its own on each new branch and on this one."""
+        self._commit("shared.txt", "base\n")
+        for name in names:
+            self._git("switch", "-q", "-c", name)
+            self._commit(f"{name}.txt", f"{name}\n")
+            self._git("switch", "-q", "-")
+        self._commit("ours.txt", "ours\n")
+
+    def _merge_with_a_secret_in_the_conflict(self) -> None:
+        self._commit("a.txt", "base\n")
+        self._git("switch", "-q", "-c", "side")
+        self._commit("a.txt", "theirs\n")
+        self._git("switch", "-q", "-")
+        self._commit("a.txt", "ours\n")
+        # Exit 1: the conflict this needs
+        with self.assertRaises(subprocess.CalledProcessError) as conflict:
+            self._git("merge", "-q", "side")
+        self.assertIn("CONFLICT (content)", conflict.exception.stdout)
+        self._commit("a.txt", f"value: {FAKE_SECRET}\n")
+        self.assertEqual(len(self._git("log", "-1", "--format=%P").split()), 2)
+
     def _scan(self, gitleaks: str | None = None, **env: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [SH, str(SCRIPT), gitleaks or self.gitleaks.as_posix()],
@@ -116,6 +138,13 @@ class ScanSecretsTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1, f"passed without reading the history:\n{result.stdout}{result.stderr}")
         self.assertIn(INCOMPLETE, result.stderr)
         self.assertIn(cause, result.stderr)
+
+    def assertOneLeak(self, result: subprocess.CompletedProcess[str], name: str) -> None:
+        self.assertEqual(result.returncode, 1, f"missed the secret:\n{result.stdout}{result.stderr}")
+        self.assertEqual(result.stdout.count("Finding:"), 1, result.stdout)
+        self.assertIn(name, result.stdout)
+        self.assertNotIn(FAKE_SECRET, result.stdout + result.stderr)
+        self.assertNotIn(INCOMPLETE, result.stderr)
 
     def assertComplete(self, result: subprocess.CompletedProcess[str]) -> None:
         self.assertEqual(result.returncode, 0, f"rejected a clean history:\n{result.stdout}{result.stderr}")
@@ -153,6 +182,43 @@ class ScanSecretsTest(unittest.TestCase):
         self.assertIn("leaks found: 1", result.stderr)
         self.assertNotIn(FAKE_SECRET, result.stdout + result.stderr)
         self.assertNotIn(encoded, result.stdout + result.stderr)
+
+    def test_a_secret_in_a_conflict_resolution_fails(self) -> None:
+        self._merge_with_a_secret_in_the_conflict()
+        self.assertOneLeak(self._scan(), "a.txt")
+
+    def test_a_secret_in_a_conflict_resolution_deleted_later_fails(self) -> None:
+        self._merge_with_a_secret_in_the_conflict()
+        self._commit("a.txt", "clean\n")
+        self.assertOneLeak(self._scan(), "a.txt")
+
+    def test_a_secret_added_to_a_merge_of_three_parents_fails(self) -> None:
+        # Git skips these in the remerge format, so they have a scan of their own
+        self._branches("one", "two")
+        self._git("merge", "-q", "--no-edit", "one", "two")
+        (self.repository / "added.txt").write_text(f"value: {FAKE_SECRET}\n", encoding="utf-8", newline="\n")
+        self._git("add", "-A")
+        self._git("commit", "-q", "--amend", "--no-edit")
+        self.assertEqual(len(self._git("log", "-1", "--format=%P").split()), 3)
+        self.assertOneLeak(self._scan(), "added.txt")
+
+    def test_clean_merges_pass(self) -> None:
+        self._branches("one", "two", "three")
+        self._git("merge", "-q", "--no-edit", "one")
+        self._git("merge", "-q", "--no-edit", "two", "three")
+        self.assertComplete(self._scan())
+
+    def test_an_ignored_finding_stays_ignored_after_a_merge(self) -> None:
+        # .gitleaksignore names the commit: a scan that reported the finding
+        # again under the merge commit would undo the triage
+        self._commit("shared.txt", "base\n")
+        self._git("switch", "-q", "-c", "side")
+        self._commit("a.txt", f"value: {FAKE_SECRET}\n")
+        commit = self._git("rev-parse", "HEAD")
+        self._git("switch", "-q", "-")
+        self._commit(".gitleaksignore", f"{commit}:a.txt:github-pat:1\n")
+        self._git("merge", "-q", "--no-edit", "side")
+        self.assertComplete(self._scan())
 
     def test_content_that_quotes_the_log_lines_passes(self) -> None:
         # The debug log prints decoded content, which must not count as a sign
