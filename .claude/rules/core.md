@@ -58,9 +58,10 @@ test looks wrong or the task looks infeasible, stop and say so instead of workin
 
 - Source before proposing: back every claim about how an external tool, library or standard
   works, or about current practice, with a source, official documentation for the version
-  in use first. If none is in the repository or the conversation, have `mission:researcher`
-  find one first. A proposal with no such claim needs no research. Separate sourced facts
-  from your own judgment.
+  in use first. If none is in the repository or the conversation, find one first and read
+  the source's own text, not a fetch tool's summary; a long read goes to
+  `mission:researcher`. A proposal with no such claim needs no research. Separate sourced
+  facts from your own judgment.
 - When there is more than one way, recommend the established practice and name the
   principle behind it (YAGNI, fail fast, DRY...).
 - Custom investigation or measurement only when the expected saving clearly exceeds its
