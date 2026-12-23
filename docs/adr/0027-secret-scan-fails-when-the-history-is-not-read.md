@@ -1,6 +1,6 @@
 # 27. The secret scan fails when gitleaks could not read the whole history
 
-- **Status:** Accepted
+- **Status:** Accepted; its known gap on merge commits is closed by [ADR 0028](0028-secret-scan-reads-merge-commits.md)
 - **Date:** 2026-12-23
 
 ## Context

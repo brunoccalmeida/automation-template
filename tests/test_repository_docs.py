@@ -2,8 +2,9 @@
 
 Each test guards an author error the reviewer caught in a merged mission:
 a relative link left pointing at a moved path (#83) and a table row split
-by a stray line break (#73), or a path-scoped rule whose patterns no longer
-match a file, so it never loads (#100). template/ is left out: its links
+by a stray line break (#73), a path-scoped rule whose patterns no longer
+match a file, so it never loads (#100), or an ADR missing from the index
+(#223). template/ is left out: its links
 resolve only after rendering, and test_template.py checks them in the
 generated project. So is the eval plugin's copy of a template skill
 (evals/flaky-triage/skills/): test_template.py keeps it identical to the
@@ -124,6 +125,12 @@ class RepositoryDocsTest(unittest.TestCase):
             for row in _malformed_table_rows(document.read_text(encoding="utf-8"))
         ]
         self.assertEqual(malformed, [], "table rows that render wrong (split row or wrong cell count)")
+
+    def test_every_adr_is_in_the_index(self) -> None:
+        index = ROOT / "docs" / "adr" / "README.md"
+        rows = re.findall(r"(?m)^\| \[\d{4}\]\(([^)]+)\) \|", index.read_text(encoding="utf-8"))
+        records = [Path(name).name for name in _tracked("docs/adr/[0-9]*.md")]
+        self.assertEqual(rows, sorted(records), "docs/adr/README.md must have one row per ADR, in order")
 
     def test_path_scoped_rules_match_a_file(self) -> None:
         # A rule loads only when Claude reads, writes or edits a file its
