@@ -411,6 +411,18 @@ class GeneratedProjectTest(unittest.TestCase):
         self.assertEqual(keys[:3], ["name", "description", "body"])
         self.assertIn("label: Acceptance criteria", form.read_text(encoding="utf-8"))
 
+    def test_mission_issue_form_has_an_optional_field_for_the_test_scenarios(self) -> None:
+        # core.md, "Test scenarios before the first test" (#206). A
+        # text-only mission has none, so the form must not require it
+        fields = (self.project / MISSION_FORM).read_text(encoding="utf-8").split("  - type: ")
+        scenarios = [field for field in fields if "id: test-scenarios" in field]
+        self.assertEqual(len(scenarios), 1, "no field for the test scenarios")
+        self.assertNotIn("required: true", scenarios[0])
+        for group in ("unusual input", "timing, concurrency or earlier state", "environment or external failure"):
+            with self.subTest(group=group):
+                self.assertIn(group, scenarios[0])
+                self.assertIn(group, (self.project / CORE_RULES).read_text(encoding="utf-8"))
+
     def test_pr_template_has_the_mission_record_sections(self) -> None:
         template = self.project / PR_TEMPLATE
         self.assertTrue(template.is_file(), f"{PR_TEMPLATE} not rendered")

@@ -26,6 +26,11 @@ body:
     validations:
       required: true
   - type: textarea
+    id: test-scenarios
+    attributes:
+      label: Test scenarios
+      description: "Optional, for a change in behavior: the scenarios that apply among unusual input; timing, concurrency or earlier state; environment or external failure (.claude/rules/core.md, \"Test scenarios before the first test\")."
+  - type: textarea
     id: notes
     attributes:
       label: Notes
