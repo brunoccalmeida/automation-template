@@ -137,6 +137,23 @@ class CheckEscapeFieldsTest(unittest.TestCase):
         self.assert_passes(self.check(record("\n  - A. missed: input;\n    stage: plan; class: logic-gap;\n    action: #2, P2")))
         self.assert_rejected(self.check(record("\n  - A. stage: plan; class:\n    logic-gap; action: #2, P2")), "no `missed:`")
 
+    def test_a_wrapped_line_that_starts_with_a_reference_does_not_end_the_list(self) -> None:
+        entry = f"\n  - A. {VALID}, tracked in\n#2, P2\n  - B. class: logic-gap; action: #2, P2"
+
+        self.assert_rejected(self.check(record(entry)), "line 11: ", "no `missed:`")
+
+    def test_rejects_an_empty_reason_followed_by_another_entry(self) -> None:
+        for reason in ("none", "none: the reviewer caught it", "none: caught by the reviewer"):
+            with self.subTest(reason=reason):
+                line = f" A. missed: input; stage: plan; class: logic-gap; action: {reason}. B. class: typo; action: #2, P2"
+
+                self.assert_rejected(self.check(record(line)), "line 8: ", "`action: none`")
+
+    def test_passes_a_reason_followed_by_another_entry(self) -> None:
+        line = " A. missed: input; stage: plan; class: logic-gap; action: none: the parser is gone. B. class: typo; action: #2, P2"
+
+        self.assert_passes(self.check(record(line)))
+
     def test_reads_names_in_backticks_and_a_reclassified_class(self) -> None:
         entry = "\n  - A. missed: `input`; stage: `plan`; class: `logic-gap` (recorded as typo, reclassified in #2); action: #2, P2"
         self.assert_passes(self.check(record(entry)))
@@ -184,7 +201,8 @@ class CheckEscapeFieldsTest(unittest.TestCase):
         text = SKILL.read_text(encoding="utf-8")
         for value in CONDITIONS + STAGES:
             with self.subTest(value=value):
-                self.assertTrue(f"`{value}`" in text, f"close-mission does not name `{value}`")
+                # With its meaning: `test` alone is also a contract name
+                self.assertTrue(f"`{value}` (" in text, f"close-mission does not explain `{value}`")
         self.assertTrue("scripts/check-escape-fields.sh" in text, "close-mission does not run the script")
 
 

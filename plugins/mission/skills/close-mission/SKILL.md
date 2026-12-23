@@ -27,7 +27,7 @@ Close the mission; every item is checked, not assumed. Names in backticks such a
 
    **Why it escaped:** a `logic-gap` or `red-not-seen` entry under **fixed** or **false negatives** puts two fields right before its class: `missed: <condition>; stage: <stage>; class: <class>; action: <action>`.
    - `missed` is the condition nobody tested: `input` (unusual input), `timing` (timing, concurrency or earlier state), `environment` (environment or external failure), `empty-check` (a check that passes without proving anything) or `judgment` (a decision or wording no test would exercise).
-   - `stage` is the earliest stage that should have caught it: `plan` (the scenario was not listed before the first test), `test` (listed, but the test does not show it), `self-check` (step 5) or `gate`.
+   - `stage` is the earliest stage that should have caught it: `plan` (the scenario was not listed before the first test), `test` (listed, but the test does not show it), `self-check` (step 5) or `gate` (a required check or a hook).
 
    The action answers for that stage. "The reviewer caught it" is not a reason for `none`: say why the stage does not change.
 

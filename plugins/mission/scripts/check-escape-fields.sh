@@ -58,6 +58,8 @@ function check_entry(before, class, after,    where, missed, stage, reason) {
     return
   }
   reason = substr(after, RLENGTH + 1)
+  # Another entry on the same item: the reason ends with its sentence
+  if (reason ~ /(^|[^a-z-])class: *[a-z-]/) sub(/[.;].*$/, "", reason)
   if (reason ~ /^none[:,. ]*$/ || reason ~ /^none[:, ]+(the )?reviewer (caught|found) (it|this)[. ]*$/ || reason ~ /^none[:, ]+(caught|found) by the reviewer[. ]*$/)
     problem(where " has `action: none` with no reason, or only that the reviewer caught it; say why the stage that missed it does not change")
 }
@@ -102,7 +104,7 @@ BEGIN {
   }
   line = text
 
-  if (match(line, /^(#+ *|([-*] +)?[*][*])(self-check|fixed|false positives|false negatives)([^a-z-]|$)/)) {
+  if (match(line, /^(#+ +|([-*] +)?[*][*])(self-check|fixed|false positives|false negatives)([^a-z-]|$)/)) {
     heading = substr(line, 1, RLENGTH)
     line = substr(line, RLENGTH + 1)
     check_item()
@@ -112,7 +114,7 @@ BEGIN {
     if (heading ~ /false negatives/) list = "False negatives"
     if (list != "") seen[list] = 1
     item_line = NR
-  } else if (line ~ /^#/) {
+  } else if (line ~ /^#+ /) {
     check_item()
     list = ""
   } else if (line ~ /^ *[-*] /) {

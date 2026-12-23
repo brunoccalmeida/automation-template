@@ -18,8 +18,9 @@ Closes #
 
 ## Reviewer findings
 
-<!-- Each list says "none" when empty. Each self-check catch and each fixed
-     finding ends with "class: <class>; action: <guard | issue | none: why>".
+<!-- Each list says "none" when empty. Each self-check catch, fixed
+     finding and false negative ends with
+     "class: <class>; action: <guard | issue | none: why>".
      A logic-gap or red-not-seen entry under Fixed or False negatives puts
      "missed: <condition>; stage: <stage>; " before it (mission plugin,
      close-mission). -->
