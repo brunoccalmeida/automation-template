@@ -10,7 +10,7 @@ Mission 0 survey (2026-11-06): what exists in [uat-automation-framework](https:/
 - **P — pack implementation:** same shape, stack-specific content. Goes to the pack, as a walking skeleton.
 - **A — application-specific:** depends on Sauce Demo or Restful Booker. Stays out.
 
-**Better:** which side serves as the base (UAT, kit, both combined, or none = gap). **Phase:** where it goes in the [plan](PROJECT_SESSION_SUMMARY.md#mission-plan).
+**Better:** which side serves as the base (UAT, kit, both combined, or none = gap). **Phase:** where it goes in the [plan](https://github.com/brunoccalmeida/automation-template/blob/11fb7c5e4d5aa22ee36241c13ad644359151a197/docs/PROJECT_SESSION_SUMMARY.md#mission-plan).
 
 Stance: with only two projects, **when in doubt, leave it out** (rule of three). It moves up into the template when a third project repeats the pattern.
 

@@ -52,7 +52,7 @@ claude plugin eval ./mission --eval-dir evals --tag reviewer --runs 15 \
   --threshold 0 --no-publish --trust-plugin --json "$ARM.json"
 ```
 
-No shell is granted (`Agent`, `Read`, `Grep`, `Glob`), so it runs on native Windows. **Check `aggregates.casesTotal` is 10:** a case that fails to load (invalid YAML frontmatter, for example) is listed as `Couldn't load` and the command still exits 0 with a score of 0 over zero cases. Likewise `--case` takes **one** glob: `--case 'a*' 'b*'` silently runs only `a*`; run one command per glob.
+No shell is granted (`Agent`, `Read`, `Grep`, `Glob`), so it runs on native Windows. **Check `aggregates.casesTotal` is 10:** a case that fails to load (invalid YAML frontmatter, for example) is listed as `Couldn't load` and the command still exits 0 with a score of 0 over zero cases. Likewise `--case` takes **one** glob: `--case 'a*' 'b*'` silently runs only `a*`; run one command per glob. `--keep-temp` leaves one `claude-eval-*` directory per run in the system's temporary folder (`%TEMP%` on Windows): delete them afterwards.
 
 ### Decision rule for a change to the reviewer (written before the runs)
 
