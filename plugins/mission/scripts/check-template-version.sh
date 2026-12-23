@@ -59,9 +59,10 @@ if printf '%s\n' "$source" | grep -qxE 'https://github\.com/[A-Za-z0-9_.-]+/[A-Z
   source="$source.git"
 fi
 
-# GIT_TERMINAL_PROMPT=0: a repository that asks for credentials fails at once
-# instead of waiting for input nobody can type. git's own error goes to stderr.
-if ! tags=$(GIT_TERMINAL_PROMPT=0 git ls-remote --tags --refs -- "$source"); then
+# Never ask the user for a credential; a stored one still works. What each
+# variable stops, with its source, is in check-plugin-version.sh. git's error
+# goes to stderr.
+if ! tags=$(GIT_TERMINAL_PROMPT=0 GIT_ASKPASS='' GCM_INTERACTIVE=false git ls-remote --tags --refs -- "$source"); then
   say "could not read the tags of $source; skipping"
   exit 0
 fi

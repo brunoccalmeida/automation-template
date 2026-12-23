@@ -42,7 +42,9 @@ fi
 
 installed=$(basename "$root")
 if ! printf '%s\n' "$installed" | grep -qxE '[0-9a-f]{12}'; then
-  # --plugin-dir and local marketplaces load the source in place
+  # --plugin-dir and a relative-path plugin of a marketplace added from a local
+  # path load in place, so the directory is not named after a version
+  # (https://code.claude.com/docs/en/plugins/loading.md#in-place-and-copied-plugins)
   say "plugin root is not a cached install named after a commit: $root; skipping"
   exit 0
 fi
@@ -58,9 +60,22 @@ if [ -z "$repository" ]; then
   exit 0
 fi
 
-# GIT_TERMINAL_PROMPT=0: a repository that asks for credentials fails at once
-# instead of waiting for input nobody can type. git's own error goes to stderr.
-published=$(GIT_TERMINAL_PROMPT=0 git ls-remote "$repository" HEAD | tr -d '\r' |
+# A repository that asks for a credential must not hold the first prompt, so
+# nothing may ask the user for one. Each variable stops one way of asking:
+# - GIT_TERMINAL_PROMPT=0: git "will not prompt on the terminal"
+#   (https://git-scm.com/docs/git, GIT_TERMINAL_PROMPT); only that.
+# - GIT_ASKPASS empty: git runs an askpass program before it tries the
+#   terminal, from GIT_ASKPASS, core.askPass or SSH_ASKPASS, the first one set
+#   (https://git-scm.com/docs/gitcredentials, "Requesting credentials"). Empty
+#   counts as set and runs nothing (git 2.56.0 source, prompt.c, git_prompt).
+# - GCM_INTERACTIVE=false: Git Credential Manager, a credential helper, shows
+#   no "GUI or TTY prompts" and returns an error if it needs one
+#   (https://github.com/git-ecosystem/git-credential-manager/blob/main/docs/environment.md#gcm_interactive).
+# Helpers still run, so a stored credential works; a helper other than Git
+# Credential Manager that asks on its own is not covered. git's own
+# credential.interactive=false is not used: git reads it only since 2.47.
+# git's error goes to stderr.
+published=$(GIT_TERMINAL_PROMPT=0 GIT_ASKPASS='' GCM_INTERACTIVE=false git ls-remote "$repository" HEAD | tr -d '\r' |
   sed -nE 's/^([0-9a-f]{40})[[:space:]]+HEAD$/\1/p' | cut -c1-12)
 if [ -z "$published" ]; then
   say "could not read HEAD of $repository; skipping"

@@ -93,7 +93,9 @@ def make_cache_entry(directory: Path, version: str, repository: str | None) -> P
     return root
 
 
-def run_hook(plugin_root: Path, source: str = "startup") -> subprocess.CompletedProcess:
+def run_hook(
+    plugin_root: Path, source: str = "startup", env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess:
     """Run the declared SessionStart command against this plugin root."""
     (group,) = session_start_hooks()
     (handler,) = [hook for hook in group["hooks"] if "check-plugin-version.sh" in hook["command"]]
@@ -110,7 +112,7 @@ def run_hook(plugin_root: Path, source: str = "startup") -> subprocess.Completed
         capture_output=True,
         text=True,
         encoding="utf-8",
-        env={**os.environ, "CLAUDE_PLUGIN_ROOT": plugin_root.as_posix(), "GIT_TERMINAL_PROMPT": "0"},
+        env={**os.environ, "CLAUDE_PLUGIN_ROOT": plugin_root.as_posix(), **(env or {})},
         timeout=TIMEOUT_SECONDS,
         check=False,
     )
