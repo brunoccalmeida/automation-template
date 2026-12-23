@@ -20,17 +20,17 @@ Project state between chats, read at the start of each mission. It keeps only th
 
 No P0 or P1 is open. In order:
 
-1. [#230](https://github.com/brunoccalmeida/automation-template/issues/230): a table of the issue's items, written before the review and checked by a script.
-2. [#209](https://github.com/brunoccalmeida/automation-template/issues/209): a skill that ships a batch of Dependabot pull requests (no priority label yet).
+1. [#209](https://github.com/brunoccalmeida/automation-template/issues/209): a skill that ships a batch of Dependabot pull requests (no priority label yet).
+2. [#216](https://github.com/brunoccalmeida/automation-template/issues/216): the version hooks can prompt over SSH (P2, bug).
 
 ## Queue
 
 | Issue | Waits for |
 | --- | --- |
-| [#216](https://github.com/brunoccalmeida/automation-template/issues/216): the version hooks can prompt over SSH | Its turn (P2) |
 | [#232](https://github.com/brunoccalmeida/automation-template/issues/232): where the pitfalls of the other projects go | Its turn (P2) |
 | [#163](https://github.com/brunoccalmeida/automation-template/issues/163): the researcher suite's decision rule | A model change for the researcher |
 | [#219](https://github.com/brunoccalmeida/automation-template/issues/219): review what #206 added (`blocked`) | 15 merged pull requests with the new record fields |
+| [#234](https://github.com/brunoccalmeida/automation-template/issues/234): compare `scope-gap` findings after #230 (`blocked`) | 15 merged pull requests with the `Issue items` table |
 | [#8](https://github.com/brunoccalmeida/automation-template/issues/8): the Python pack (`blocked`) | A second Behave/Selenium project |
 | [#11](https://github.com/brunoccalmeida/automation-template/issues/11): adoption in the UAT (`blocked`) | #8 |
 
@@ -51,6 +51,7 @@ No P0 or P1 is open. In order:
 - [#206](https://github.com/brunoccalmeida/automation-template/issues/206): the test scenarios section of `core.md`, the optional field of the Mission form and the comment of the pull request template.
 - [#221](https://github.com/brunoccalmeida/automation-template/issues/221) and [#223](https://github.com/brunoccalmeida/automation-template/issues/223): `secret-scan` fails when it cannot read the history, and reads merge commits.
 - [#227](https://github.com/brunoccalmeida/automation-template/issues/227): the source rule of `core.md` and a row of `AGENT_TOKEN_SPEND.md`.
+- [#230](https://github.com/brunoccalmeida/automation-template/issues/230): the `Issue items` section of the pull request template.
 
 Its notes tell the projects to run `copier update`, and that a secret in an old merge commit can now turn their CI red.
 

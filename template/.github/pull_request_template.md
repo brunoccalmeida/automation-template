@@ -3,6 +3,15 @@ Closes #
 <!-- The body is the mission record: the squash writes it to the main branch
      (mission plugin, close-mission). -->
 
+## Issue items
+
+<!-- One row per item of the closed issue, written before the review: each
+     checkbox, quoted whole or by its opening words, and each other explicit
+     ask (mission plugin, close-mission). -->
+
+| Item | Where it is met, or why it is not |
+| --- | --- |
+
 ## Decisions
 
 <!-- What was decided and why, with the alternatives dismissed. -->
