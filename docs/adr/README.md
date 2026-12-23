@@ -31,3 +31,4 @@ An accepted record is never rewritten. A decision that changes gets a new record
 | [0023](0023-ts-playwright-pack-enables-the-typescript-language-server-plugin.md) | The `ts-playwright` pack enables the `typescript-lsp` plugin in the generated `.claude/settings.json`; the core render stays the same | Accepted |
 | [0024](0024-template-update-warning-in-the-plugin.md) | The warning that a project is behind its template lives in the `mission` plugin and reads the tags with `git ls-remote`; the plugin carries the hooks of the mission cycle | Accepted |
 | [0025](0025-test-scenarios-before-the-first-test.md) | Test scenarios are listed before the first test, and an escaped `logic-gap` or `red-not-seen` records the missed condition and the stage | Accepted |
+| [0026](0026-keep-gitleaks-over-betterleaks-v2.md) | The secret scan stays on gitleaks; Betterleaks v2 raises too many false alarms on test projects, with the facts that reopen the evaluation | Accepted |
