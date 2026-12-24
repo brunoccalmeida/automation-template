@@ -1,6 +1,6 @@
 # 29. One approval ships a batch of Dependabot pull requests
 
-- **Status:** Accepted
+- **Status:** Accepted; partly superseded by [ADR 0030](0030-ship-pr-does-not-ship-dependabot-pull-requests.md) (`ship-pr` no longer ships a Dependabot pull request)
 - **Date:** 2026-12-24
 
 ## Context

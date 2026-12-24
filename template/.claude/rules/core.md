@@ -135,7 +135,7 @@ reason, and prevention.
   `REVIEW.md`; fix valid findings and record dismissed ones with the reason. A commit made
   after that review (a fix of a finding or of a failed check, a conflict resolved by hand)
   is reviewed too, before it is pushed. A merge of the `main-branch` with no conflict is not.
-- Only the user merges, with `/mission:ship-pr` or, for a batch of Dependabot pull requests,
+- Only the user merges, with `/mission:ship-pr` or, for Dependabot's pull requests,
   `/mission:ship-dependabot`; never `--admin`.
 - Never commit credentials; `.env` stays out of Git.
 

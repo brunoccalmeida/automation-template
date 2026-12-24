@@ -20,14 +20,13 @@ Project state between chats, read at the start of each mission. It keeps only th
 
 No P0 or P1 is open. In order:
 
-1. [#236](https://github.com/brunoccalmeida/automation-template/issues/236): `ship-pr` does not see a version that changed inside a Dependabot group (P2, bug). First because it can merge a version nobody approved; #216 at worst delays a session start.
-2. [#216](https://github.com/brunoccalmeida/automation-template/issues/216): the version hooks can prompt over SSH (P2, bug).
+1. [#216](https://github.com/brunoccalmeida/automation-template/issues/216): the version hooks can prompt over SSH (P2, bug). First because it is the only open bug.
+2. [#232](https://github.com/brunoccalmeida/automation-template/issues/232): where the pitfalls of the other projects go (P2).
 
 ## Queue
 
 | Issue | Waits for |
 | --- | --- |
-| [#232](https://github.com/brunoccalmeida/automation-template/issues/232): where the pitfalls of the other projects go | Its turn (P2) |
 | [#163](https://github.com/brunoccalmeida/automation-template/issues/163): the researcher suite's decision rule | A model change for the researcher |
 | [#219](https://github.com/brunoccalmeida/automation-template/issues/219): review what #206 added (`blocked`) | 15 merged pull requests with the new record fields |
 | [#234](https://github.com/brunoccalmeida/automation-template/issues/234): compare `scope-gap` findings after #230 (`blocked`) | 15 merged pull requests with the `Issue items` table |
@@ -52,16 +51,16 @@ No P0 or P1 is open. In order:
 - [#221](https://github.com/brunoccalmeida/automation-template/issues/221) and [#223](https://github.com/brunoccalmeida/automation-template/issues/223): `secret-scan` fails when it cannot read the history, and reads merge commits.
 - [#227](https://github.com/brunoccalmeida/automation-template/issues/227): the source rule of `core.md` and a row of `AGENT_TOKEN_SPEND.md`.
 - [#230](https://github.com/brunoccalmeida/automation-template/issues/230): the `Issue items` section of the pull request template.
-- [#209](https://github.com/brunoccalmeida/automation-template/issues/209): `core.md` allows `/mission:ship-dependabot`.
+- [#209](https://github.com/brunoccalmeida/automation-template/issues/209) and [#236](https://github.com/brunoccalmeida/automation-template/issues/236): `core.md` allows `/mission:ship-dependabot`, the command for every Dependabot pull request.
 - [#238](https://github.com/brunoccalmeida/automation-template/issues/238): `core.md` says that a commit made after the review is reviewed too.
 
 Its notes tell the projects to run `copier update`, and that a secret in an old merge commit can now turn their CI red.
 
 **On the next Dependabot round,** check three things; a gap becomes an issue:
 
-- `/mission:ship-dependabot` ships a real batch ([#209](https://github.com/brunoccalmeida/automation-template/issues/209)). Its script was run on real pull requests, its merges were not. On 2026-12-24, playwright-nextjs-e2e-ci (3), playwright-qa-starter-kit (2) and doc-intake-pipeline (1) had some open.
+- `/mission:ship-dependabot` ships a real batch ([#209](https://github.com/brunoccalmeida/automation-template/issues/209)). It is the only path for these pull requests since [#236](https://github.com/brunoccalmeida/automation-template/issues/236), so follow its first run closely. Its script was run on real pull requests, its merges were not. On 2026-12-24, playwright-nextjs-e2e-ci (3), playwright-qa-starter-kit (2) and doc-intake-pipeline (1) had some open.
 - An action used by both `core-checks.yml` copies gets one pull request that changes both ([ADR 0020](adr/0020-dependabot-bumps-the-template-workflow-copies.md), not yet seen working).
-- `ship-pr` takes its Dependabot path as written ([#139](https://github.com/brunoccalmeida/automation-template/issues/139), [#145](https://github.com/brunoccalmeida/automation-template/issues/145), [#148](https://github.com/brunoccalmeida/automation-template/issues/148), [#202](https://github.com/brunoccalmeida/automation-template/issues/202)).
+- `ship-dependabot` follows its rebase procedure as written ([#139](https://github.com/brunoccalmeida/automation-template/issues/139), [#145](https://github.com/brunoccalmeida/automation-template/issues/145), [#148](https://github.com/brunoccalmeida/automation-template/issues/148), [#202](https://github.com/brunoccalmeida/automation-template/issues/202)).
 
 **In the other projects,** each in a chat of its own repository:
 

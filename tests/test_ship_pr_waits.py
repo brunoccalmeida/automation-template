@@ -117,6 +117,30 @@ def _run(loop: str, **fake: str) -> subprocess.CompletedProcess:
     )
 
 
+class DependabotRouteTest(unittest.TestCase):
+    """#236: ship-pr turns on auto-merge, which can merge versions nobody
+    approved when Dependabot rebases, so it hands its PRs to ship-dependabot."""
+
+    def test_ship_pr_hands_over_a_dependabot_pr_in_its_first_step(self) -> None:
+        text = (SKILLS / "ship-pr" / "SKILL.md").read_text(encoding="utf-8")
+        first_step = re.search(r"^1\. .*?(?=^2\. )", text, re.DOTALL | re.MULTILINE).group()
+        for part in ("--json author", "app/dependabot", "/mission:ship-dependabot"):
+            self.assertIn(part, first_step, "ship-pr has to stop on a Dependabot PR before it reads or writes anything else")
+
+    def test_only_ship_dependabot_has_the_rebase_procedure(self) -> None:
+        users = {file.parent.name for file in SKILLS.rglob("*.md") if "dependabot-rebase.md" in file.read_text(encoding="utf-8")}
+        self.assertEqual(users, {"ship-dependabot"})
+        self.assertEqual([file.parent.name for file in SKILLS.rglob("dependabot-rebase.md")], ["ship-dependabot"])
+
+    def test_auto_merge_is_off_before_any_rebase(self) -> None:
+        # Left on by hand or by an older ship-pr, it would merge the rebase
+        text = (SKILLS / "ship-dependabot" / "SKILL.md").read_text(encoding="utf-8")
+        rule = re.search(r"Before the first PR, (.*?) For each PR:\n   1\. \*\*Bring it up to date:\*\*", text, re.DOTALL)
+        self.assertIsNotNone(rule, "auto-merge has to be off before the first branch is updated")
+        for part in ("every approved", "--disable-auto"):
+            self.assertIn(part, rule.group(1))
+
+
 class WaitLoopTest(unittest.TestCase):
     def assert_line(self, result: subprocess.CompletedProcess, expected: str) -> None:
         self.assertIn(expected, result.stdout.splitlines(), f"stdout={result.stdout!r} stderr={result.stderr!r}")
