@@ -135,8 +135,10 @@ class DependabotRouteTest(unittest.TestCase):
     def test_auto_merge_is_off_before_any_rebase(self) -> None:
         # Left on by hand or by an older ship-pr, it would merge the rebase
         text = (SKILLS / "ship-dependabot" / "SKILL.md").read_text(encoding="utf-8")
-        before_rebase = text.partition("**Bring it up to date:**")[0]
-        self.assertIn("--disable-auto", before_rebase, "auto-merge has to be off before the branch is updated")
+        rule = re.search(r"Before the first PR, (.*?) For each PR:\n   1\. \*\*Bring it up to date:\*\*", text, re.DOTALL)
+        self.assertIsNotNone(rule, "auto-merge has to be off before the first branch is updated")
+        for part in ("every approved", "--disable-auto"):
+            self.assertIn(part, rule.group(1))
 
 
 class WaitLoopTest(unittest.TestCase):
