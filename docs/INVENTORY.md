@@ -96,7 +96,7 @@ Comparison of 2026-11-17 between kit, UAT, nextjs and this repository (**tpl**).
 | `UNKNOWN` | kit: "until it leaves" (no limit); UAT: at most 3 reads, then stops and reports | **UAT** | *Fail fast*: a state that does not resolve does not become an endless wait |
 | `BEHIND`/`DIRTY` | kit: acts on the first read; UAT: confirms on a second one (#160, a merge in progress shows these states for an instant) | **UAT** + **new:** `DIRTY` resolved by merging the main branch, never rebase + force push | Evidence of a real failure in the UAT; the merge came from the kit pilot (#19): the rulesets deny force push |
 | Accepted `gate` conclusions | kit: only `success`; UAT: `success`, `skipped`, `neutral` | **UAT** | They are the ones GitHub accepts on a required check; the kit's predicate stops the wait as if the check had failed (mutation recorded in the commit) |
-| After a failure | UAT: auto-merge stays on; `--disable-auto` to prevent it | **UAT** | A green re-run merges by itself; the user needs to know |
+| After a failure | UAT: auto-merge stays on; `--disable-auto` to prevent it | **UAT** | A green re-run merges by itself; the user needs to know. Since [#238](https://github.com/brunoccalmeida/automation-template/issues/238), only a re-run with no new commit: a fix turns auto-merge off until it is reviewed |
 | Interrupted wait and session limit | Only the UAT handles it | **UAT** | A background task dies with the session |
 | Branch and check | Fixed: `main`/`master`, `ci-passed` | `main-branch` and `gate` contracts | The UAT uses `master` |
 | Required check besides the `gate` | UAT also requires `pip-audit`; no version waits for it | Gap: the `timeout` names the check | Mission C2 (#23) decides between joining it to the gate or waiting for it |

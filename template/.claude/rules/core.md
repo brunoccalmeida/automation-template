@@ -132,7 +132,9 @@ reason, and prevention.
   requires an up-to-date branch, so each merge makes every other open pull request update
   its branch and run CI again.
 - Before opening the pull request, `mission:reviewer` reviews the diff against the issue and
-  `REVIEW.md`; fix valid findings and record dismissed ones with the reason.
+  `REVIEW.md`; fix valid findings and record dismissed ones with the reason. A commit made
+  after that review (a fix of a finding or of a failed check, a conflict resolved by hand)
+  is reviewed too, before it is pushed. A merge of the `main-branch` with no conflict is not.
 - Only the user merges, with `/mission:ship-pr` or, for a batch of Dependabot pull requests,
   `/mission:ship-dependabot`; never `--admin`.
 - Never commit credentials; `.env` stays out of Git.
