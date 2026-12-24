@@ -1,4 +1,4 @@
-"""Tests for the two wait loops of the mission plugin's ship-pr skill (#117).
+"""Tests for the wait loops of the mission plugin's ship skills (#117).
 
 A backgrounded wait once ended with exit code 0 after one poll and no
 output, while the PR was still waiting on CI. The skill now counts a wait
@@ -86,7 +86,9 @@ def _loop(marker: str) -> str:
     return blocks[0]
 
 
-MERGE_LOOP = _loop("check-runs")
+MERGE_LOOP = _loop("autoMergeRequest")
+# ship-dependabot: no auto-merge, so the gate is waited for before the merge
+GATE_LOOP = _loop("final: pr=$pr $gate=")
 DEPENDABOT_LOOP = _loop("dependabot[bot]")
 # Before the command: waits for a job that is already running
 RUNNING_JOB_LOOP = _loop('and .status != "completed")')
@@ -143,6 +145,29 @@ class WaitLoopTest(unittest.TestCase):
         result = _run(MERGE_LOOP, state="OPEN true BLOCKED", result="success")
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assert_line(result, "timeout: OPEN true BLOCKED ci-passed=success")
+
+    def test_gate_wait_ends_when_the_gate_concludes(self) -> None:
+        for conclusion in ("success", "failure"):
+            with self.subTest(conclusion=conclusion):
+                result = _run(GATE_LOOP, pr="OPEN abc123", result=conclusion)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assert_line(result, f"final: pr=OPEN abc123 ci-passed={conclusion}")
+
+    def test_gate_wait_ends_when_the_head_or_the_state_changes(self) -> None:
+        # A rebase by Dependabot, or a PR it closed: the pinned gate is moot
+        for pr in ("OPEN def456", "CLOSED abc123"):
+            with self.subTest(pr=pr):
+                result = _run(GATE_LOOP, pr=pr, result="pending")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assert_line(result, f"final: pr={pr} ci-passed=pending")
+
+    def test_gate_wait_goes_on_while_pending_or_unread(self) -> None:
+        for name, fake in (("pending", {}), ("read fails", {"pr_fails_from": "0"})):
+            with self.subTest(case=name):
+                result = _run(GATE_LOOP, pr="OPEN abc123", result="pending", **fake)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn("timeout: pr=", result.stdout)
+                self.assertIn("slept", result.stderr)
 
     def test_dependabot_wait_prints_its_final_line_on_stdout(self) -> None:
         result = _run(DEPENDABOT_LOOP, pr="OPEN def456", reply="", ack="1")
@@ -267,6 +292,7 @@ class WaitLoopTest(unittest.TestCase):
         # comes one sleep and one poll after it
         limits = (
             ("merge", MERGE_LOOP, r"deadline=\$\(\(SECONDS \+ (\d+)", MONITOR_CAP_SECONDS),
+            ("gate, before a merge", GATE_LOOP, r"deadline=\$\(\(SECONDS \+ (\d+)", MONITOR_CAP_SECONDS),
             ("job already running", RUNNING_JOB_LOOP, r"deadline=\$\(\(SECONDS \+ (\d+)", MONITOR_CAP_SECONDS),
             ("dependabot, no job", DEPENDABOT_LOOP, r"limit=\$\(\(SECONDS \+ (\d+)", NO_JOB_CAP_SECONDS),
             ("dependabot, job running", DEPENDABOT_LOOP, r"job_limit=\$\(\(SECONDS \+ (\d+)", MONITOR_CAP_SECONDS),

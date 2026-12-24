@@ -3,13 +3,15 @@
 #
 #   dependabot-batch.sh list <main-branch> <gate>
 #     Every open Dependabot pull request into the branch, one fact per line:
-#     "#<n><TAB><fact><TAB><value>". Saved to a file, it is what the user
-#     approves. Nothing printed: there is none.
+#     "#<n><TAB><fact><TAB><value>". Nothing printed: there is none.
 #   dependabot-batch.sh check <approved-list> <n>
+#     <approved-list> has the lines above of the pull requests the user approved.
 #     Run right before the merge: reads the pull request again and prints its
 #     head, its updates and one "stop" line for each reason the approval of
 #     the table does not cover it: a major version, a commit that is not
-#     Dependabot's, versions other than the approved ones.
+#     Dependabot's, versions other than the approved ones. A stop line names
+#     the versions or the commit it is about, so the approval of one never
+#     covers the next.
 #
 # Exit 0: read, and for check nothing stops it. Exit 1: check found a stop.
 # Exit 2: wrong arguments, a pull request outside the list, or a read that
@@ -46,25 +48,28 @@ def shown: "\(.name) \(.from // "?") -> \(.to)";
 | ([$text | scan("(?m)^Removes `([^`]+)`")[0]] | unique) as $removed
 | ([$messages[] | scan("(?m)^- dependency-name: \"?([^\"\\r\\n]+)")[0]] | unique) as $named
 | ($updates | map(select((.from // "" | major) == null or (.to | major) == null))) as $unknown
+| (.[-1].sha // error("no commits")) as $head
 | ($updates - $unknown | map(select((.from | major) != (.to | major)))) as $majors
-| ["head", .[-1].sha // error("no commits")],
+| ["head", $head],
   ($updates[] | ["update", shown]),
   ($removed[] | ["update", "\(.) removed"]),
   ($majors[] | ["stop", "major version: \(shown)"]),
   (select($majors == [] and any($messages[]; test("update-type: version-update:semver-major")))
-   | ["stop", "major version, by Dependabot'\''s metadata"]),
+   | ["stop", "major version, by Dependabot'\''s metadata (at \($head))"]),
   ($unknown[] | ["stop", "version not comparable: \(shown)"]),
   (select($updates == [] or (($updates | map(.name)) + $removed | unique | length) < ($named | length))
-   | ["stop", "Dependabot'\''s message does not state every version"]),
+   | ["stop", "Dependabot'\''s message does not state every version (at \($head))"]),
   (.[] | select(dependabot | not)
    | ["stop", "commit not from Dependabot: \(.sha) \(.commit.message | split("\n")[0])"])
 | join("\t")'
 
 # The body carries the release notes, where a security fix may be the only
-# place that says so
+# place that says so. The part Dependabot adds under them names
+# vulnerabilities in every update, so it is cut first.
 # shellcheck disable=SC2016
 notes='
-(.body // "") as $body
+(.body // "" | split("\n[![Dependabot compatibility score]")[0]
+  | split("\nDependabot will resolve any conflicts with this PR")[0]) as $body
 | ([$body | scan("GHSA(?:-[0-9a-z]{4}){3}|CVE-[0-9]{4}-[0-9]+")] | unique) as $ids
 | ["title", .title],
   (if $ids != [] then ["security", ($ids | join(", "))]
@@ -127,8 +132,10 @@ check() {
   }
   state=$(printf '%s\n' "$state" | label "$2")
   was=$(printf '%s\n' "$approved" | updates_of)
-  if [ "$was" != "$(printf '%s\n' "$state" | updates_of)" ]; then
-    state=$(printf '%s\n#%s\tstop\tchanged after the approval: was %s' "$state" "$2" "${was:-not stated}")
+  now=$(printf '%s\n' "$state" | updates_of)
+  if [ "$was" != "$now" ]; then
+    state=$(printf '%s\n#%s\tstop\tchanged after the approval: was %s; now %s' \
+      "$state" "$2" "${was:-not stated}" "${now:-not stated}")
   fi
   printf '%s\n' "$state"
   ! printf '%s\n' "$state" | awk -F '\t' '$2 == "stop" { found = 1 } END { exit !found }'

@@ -198,13 +198,13 @@ A habit fails, so the plugin enforces it with a [`UserPromptExpansion`](https://
 
 ## Ship a batch of Dependabot pull requests
 
-`/mission:ship-dependabot`, as the first message of a new chat, ships the open Dependabot pull requests without a `/clear` between them ([#209](https://github.com/brunoccalmeida/automation-template/issues/209), [ADR 0029](../../docs/adr/0029-one-approval-ships-a-dependabot-batch.md)). It reads each one, proposes an order in a table and waits for your approval; then it merges one at a time with the steps of `ship-pr`, each pinned to its head SHA. For a single one, `/mission:ship-pr <n>` still works.
+`/mission:ship-dependabot`, as the first message of a new chat, ships the open Dependabot pull requests without a `/clear` between them ([#209](https://github.com/brunoccalmeida/automation-template/issues/209), [ADR 0029](../../docs/adr/0029-one-approval-ships-a-dependabot-batch.md)). It reads each one, proposes an order in a table and waits for your approval; then it brings one at a time up to date, waits for its `gate` and merges it, pinned to its head SHA. It does not use auto-merge, which would also merge a rebase Dependabot makes during the wait (ADR 0029, decision 4). For a single one, `/mission:ship-pr <n>` still works.
 
 One approval covers several merges, so [`scripts/dependabot-batch.sh`](scripts/dependabot-batch.sh) reads each pull request again right before its merge and stops for an approval of its own when:
 
 - **an update is a major version.** The versions come from the text of Dependabot's commit message, and its metadata counts too. A `0.x` minor is not a major version for Dependabot, so the table is where a breaking one shows. Versions that cannot be compared (a digest, a requirement range) also stop;
 - **a commit is not Dependabot's,** which means its login and a verified signature. `dependabot/fetch-metadata` applies the same pair: `skip-verification` makes it "not validate the user or the commit verification status" ([README](https://github.com/dependabot/fetch-metadata#usage-instructions)). A merge of the `main-branch` made by `gh pr update-branch` counts;
-- **the versions are not the ones you approved.** The title is not enough, since a group's title states no versions, and neither is the metadata's `dependency-version`: in supabase-app-hardening#181 it said 4.39.6 while the title and the text said 4.39.7.
+- **the versions are not the ones you approved.** The approval of a changed version covers that version only. The title is not enough, since a group's title states no versions, and neither is the metadata's `dependency-version`: in supabase-app-hardening#181 it said 4.39.6 while the title and the text said 4.39.7.
 
 Limits:
 

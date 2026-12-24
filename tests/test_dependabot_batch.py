@@ -28,6 +28,14 @@ SCRIPT = Path(__file__).resolve().parent.parent / "plugins" / "mission" / "scrip
 SH = shutil.which("sh")
 GH = shutil.which("gh")
 TIMEOUT_SECONDS = 60
+# What Dependabot adds under the release notes, shortened from
+# playwright-nextjs-e2e-ci#145: it names vulnerabilities in every update
+FOOTER = (
+    "\n\n[![Dependabot compatibility score](https://dependabot-badges.githubapp.com/x)]"
+    "(https://docs.github.com/en/github/managing-security-vulnerabilities/about-dependabot-security-updates)"
+    "\n\nDependabot will resolve any conflicts with this PR as long as you don't alter it yourself."
+    "\n\nYou can disable automated security fix PRs for this repo from the [Security Alerts page](https://x)."
+)
 # Sends the script's calls to the local server; everything else is the real gh
 SHIM = """\
 #!/bin/sh
@@ -216,7 +224,9 @@ class ListTest(BatchTest):
         # supabase-app-hardening#181: nothing in the title said it
         self.add(7, commit(single("a", "1.0.0", "1.1.0")), body="addresses GHSA-r4rr-x8p7-qv2x and CVE-2026-1234")
         self.add(8, commit(single("b", "1.0.0", "1.1.0")), body="fixes a Vulnerability in the parser")
-        self.add(9, commit(single("c", "1.0.0", "1.1.0")), body="faster")
+        self.add(9, commit(single("c", "1.0.0", "1.1.0")), body="faster" + FOOTER)
+        # A group has no compatibility score
+        self.add(10, commit(single("d", "1.0.0", "1.1.0")), body="faster" + FOOTER.split(")", 2)[2])
         security = [line for line in self.listed() if "\tsecurity\t" in line]
         self.assertEqual(
             security,
@@ -268,7 +278,7 @@ class CheckTest(BatchTest):
 
     def test_stops_when_only_the_metadata_says_major(self) -> None:
         run = self.check_new(commit(single("a", "1.0.0", "1.1.0", update_type="semver-major")))
-        self.assert_stops(run, "major version, by Dependabot's metadata")
+        self.assert_stops(run, f"major version, by Dependabot's metadata (at {'a' * 40})")
 
     def test_stops_on_a_version_it_cannot_compare(self) -> None:
         for old, new in (("`915412f`", "`536ab0c`"), ("latest", "1.0.0"), ("1.0.0", "latest")):
@@ -279,7 +289,7 @@ class CheckTest(BatchTest):
                 )
 
     def test_stops_when_the_message_does_not_state_every_version(self) -> None:
-        stated = "Dependabot's message does not state every version"
+        stated = f"Dependabot's message does not state every version (at {'a' * 40})"
         requirement = (
             "build(deps-dev): update black requirement from <26.0.0,>=25.12.0 to >=25.12.0,<27.0.0\n\n"
             "Updates the requirements on [black](https://x) to permit the latest version." + metadata("black")
@@ -329,14 +339,18 @@ class CheckTest(BatchTest):
     def test_stops_when_a_version_changed_after_the_approval(self) -> None:
         self.add(7, commit(group(("a", "1.0.0", "1.1.0"), ("b", "2.0.0", "2.1.0"))))
         approved = self.approve()
-        self.commits[7] = [commit(group(("a", "1.0.0", "1.2.0"), ("b", "2.0.0", "2.1.0")), sha="d" * 40)]
-        self.assert_stops(
-            self.script("check", approved, "7"),
-            "changed after the approval: was a 1.0.0 -> 1.1.0, b 2.0.0 -> 2.1.0",
-        )
+        # The second change needs a line of its own: the user approves lines
+        for new in ("1.2.0", "1.3.0"):
+            with self.subTest(new=new):
+                self.commits[7] = [commit(group(("a", "1.0.0", new), ("b", "2.0.0", "2.1.0")), sha="d" * 40)]
+                self.assert_stops(
+                    self.script("check", approved, "7"),
+                    "changed after the approval: was a 1.0.0 -> 1.1.0, b 2.0.0 -> 2.1.0;"
+                    f" now a 1.0.0 -> {new}, b 2.0.0 -> 2.1.0",
+                )
 
     def test_refuses_a_pull_request_outside_the_approved_table(self) -> None:
-        self.add(17, commit(single("a", "1.0.0", "1.1.0")))
+        self.add(70, commit(single("a", "1.0.0", "1.1.0")))
         approved = self.approve()
         self.add(7, commit(single("a", "1.0.0", "1.1.0")))
         run = self.script("check", approved, "7")

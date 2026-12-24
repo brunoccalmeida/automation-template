@@ -11,6 +11,7 @@ Facts, read on 2026-12-24:
 
 - **The metadata of a Dependabot commit can lag behind its text.** The commit of supabase-app-hardening#181 has `dependency-version: 4.39.6` under a text and a title that say 4.39.7.
 - **A group's title states no versions** ("bump the all group with 30 updates"), while its commit message has one `` Updates `x` from A to B `` line each ([`message_builder.rb`](https://github.com/dependabot/dependabot-core/blob/main/common/lib/dependabot/pull_request_creator/message_builder.rb), `metadata_links`).
+- **Auto-merge survives a push by Dependabot** (inferred): it "is disabled if someone without write permissions pushes new changes to the head branch" ([Automatically merging a pull request](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/incorporating-changes-from-a-pull-request/automatically-merging-a-pull-request)), and Dependabot writes to the repository.
 - **Dependabot rebases on its own.** "By default, Dependabot automatically rebases pull requests to resolve any conflicts" ([Managing pull requests for dependency updates](https://docs.github.com/en/code-security/dependabot/working-with-dependabot/managing-pull-requests-for-dependency-updates)). In that batch it rebased three waiting pull requests about two minutes after a merge, with no command.
 
 ## Decision
@@ -18,9 +19,10 @@ Facts, read on 2026-12-24:
 1. **A second command, `/mission:ship-dependabot`, in the `mission` plugin,** which only the user starts. One approval of a table covers the pull requests in it.
 2. **A script decides what that approval does not cover,** right before each merge: a major version, a commit that is not Dependabot's, versions other than the approved ones. Each stops for an approval of its own. What the script cannot tell is a stop. A rule with no exceptions belongs in a script, not in the model's reading (`core.md`, "Context and tokens").
 3. **The versions compared are those in the text of Dependabot's commit message.**
-4. **Auto-merge is off before a branch changes and before a pull request is left open.** `ship-pr` leaves it on after a failed gate, where a green run may merge on its own; in a batch, that would merge a new commit with no check.
-5. **`ship-pr` stays the only description of a merge.** The new skill follows its steps and states only the differences, and the rebase procedure moves to a file both read.
-6. **The fresh-chat guard covers the new command:** a batch waits for CI once per pull request, so an old conversation is resent more times, not fewer.
+4. **No auto-merge in a batch.** The skill waits for the gate, runs the script and merges directly, pinned to the head the script read. With auto-merge, a rebase by Dependabot during the wait could merge versions the script never saw. `ship-pr` keeps auto-merge: there the user reviewed that one pull request. The ruleset still decides, since a direct merge that does not meet it is refused.
+5. **A stop line names the versions or the commit it is about,** and the approved table is a file with the approved pull requests only. So the approval of one change never covers the next, and a pull request the user left out is refused.
+6. **The new skill follows the steps of `ship-pr`** and states only the differences. The rebase procedure moves to a file both read.
+7. **The fresh-chat guard covers the new command:** a batch waits for CI once per pull request, so an old conversation is resent more times, not fewer.
 
 ## Alternatives
 
