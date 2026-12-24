@@ -10,7 +10,7 @@ line, printed one sleep and one poll after the loop's own deadline, must
 also come before Monitor's 30-minute cap, or the monitor kills the loop
 first and the line is never printed.
 
-The loops are taken from SKILL.md as written and run with ``gh`` and
+The loops are taken from the skill's files as written and run with ``gh`` and
 ``sleep`` replaced by shell functions: ``gh`` answers from environment
 variables, ``sleep`` advances ``SECONDS`` so a deadline passes at once.
 Those answers skip the ``--jq`` filters, so ``DependabotFilterTest`` runs the
@@ -32,7 +32,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-SKILL = Path(__file__).resolve().parent.parent / "plugins" / "mission" / "skills" / "ship-pr" / "SKILL.md"
+SKILLS = Path(__file__).resolve().parent.parent / "plugins" / "mission" / "skills"
 # The loops use SECONDS, a bash variable, as the skill's "(Bash)" says
 BASH = shutil.which("bash")
 GH = shutil.which("gh")
@@ -78,9 +78,11 @@ def setUpModule() -> None:
 
 
 def _loop(marker: str) -> str:
-    blocks = [block for block in FENCE.findall(SKILL.read_text(encoding="utf-8")) if marker in block]
+    # In every skill, so a second copy of a loop fails here (#209)
+    files = sorted(SKILLS.rglob("*.md"))
+    blocks = [block for file in files for block in FENCE.findall(file.read_text(encoding="utf-8")) if marker in block]
     if len(blocks) != 1:
-        raise AssertionError(f"expected one sh block with {marker!r} in {SKILL}, found {len(blocks)}")
+        raise AssertionError(f"expected one sh block with {marker!r} under {SKILLS}, found {len(blocks)}")
     return blocks[0]
 
 
