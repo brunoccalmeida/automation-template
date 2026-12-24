@@ -492,7 +492,7 @@ class GeneratedProjectTest(unittest.TestCase):
         self.assertEqual(broken, [], "links to files that do not exist")
 
     def test_docs_check_passes_the_render_and_rejects_later_edits(self) -> None:
-        # The shipped check (#113) keeps both rules after the project edits
+        # The shipped check (#113) keeps these rules after the project edits
         # its own files: the render passes, and each probe edit fails it
         with tempfile.TemporaryDirectory() as tmp:
             project = Path(tmp) / "project"
