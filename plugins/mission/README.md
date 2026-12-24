@@ -44,7 +44,7 @@ Add this table to the project's always-loaded rules (the file `CLAUDE.md` import
 | `smoke` | No | The system under test is reachable and the pipeline works end to end | `close-mission`, when present |
 | `main-branch` | Yes | The branch pull requests merge into | `close-mission`, `ship-pr`, `ship-dependabot` |
 | `gate` | Yes | Name of the single check run the ruleset requires, which aggregates the others | `ship-pr`, `ship-dependabot` |
-| `session-summary` | Yes | Path of the file that holds the project's state between chats, in at most 2,000 words (a judgment, counted by `close-mission`, not a gate) | `close-mission` |
+| `session-summary` | Yes | Path of the file that holds the project's state between chats, in at most 2,000 words (a judgment, counted by `close-mission`, not a gate: [#232](https://github.com/brunoccalmeida/automation-template/issues/232)) | `close-mission` |
 
 When a contract the skill needs is missing, the skill stops and asks instead of guessing.
 
