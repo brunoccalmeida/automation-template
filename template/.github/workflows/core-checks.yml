@@ -41,8 +41,9 @@ jobs:
       - name: Check that text files are UTF-8
         run: sh .github/scripts/check-text-encoding.sh
 
-  # The always-loaded rule files stay under 200 lines and every relative
-  # link in a tracked .md resolves, after the project edits its own files
+  # The always-loaded rule files stay under 200 lines, the session summary
+  # has at most 2,000 words and every relative link in a tracked .md
+  # resolves, after the project edits its own files
   # too (https://github.com/brunoccalmeida/automation-template/issues/113).
   # The script's header lists what it checks.
   docs:
@@ -59,7 +60,7 @@ jobs:
       # (GitHub Docs, "Security hardening", intermediate environment
       # variable). Unquoted to split it into pathspecs; set -f keeps the
       # shell from expanding a * in them, which Git matches itself.
-      - name: Check the rule budget and relative links
+      - name: Check the rule budget, the session summary and relative links
         env:
           DOCS_PATHSPECS: ${{ inputs.docs-pathspecs }}
         run: |
