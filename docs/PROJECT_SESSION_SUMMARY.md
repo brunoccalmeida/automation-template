@@ -18,10 +18,7 @@ Project state between chats, read at the start of each mission. It keeps only th
 
 ## Next mission
 
-No P0 or P1 is open. In order:
-
-1. [#216](https://github.com/brunoccalmeida/automation-template/issues/216): the version hooks can prompt over SSH (P2, bug). First because it is the only open bug.
-2. [#232](https://github.com/brunoccalmeida/automation-template/issues/232): where the pitfalls of the other projects go (P2).
+No P0 or P1 is open. [#216](https://github.com/brunoccalmeida/automation-template/issues/216): the version hooks can prompt over SSH (P2, bug). It is the only open issue that waits for nothing, but no local project uses an SSH address, so the pending work of the other projects, below, may be worth more.
 
 ## Queue
 
@@ -53,6 +50,7 @@ No P0 or P1 is open. In order:
 - [#230](https://github.com/brunoccalmeida/automation-template/issues/230): the `Issue items` section of the pull request template.
 - [#209](https://github.com/brunoccalmeida/automation-template/issues/209) and [#236](https://github.com/brunoccalmeida/automation-template/issues/236): `core.md` allows `/mission:ship-dependabot`, the command for every Dependabot pull request.
 - [#238](https://github.com/brunoccalmeida/automation-template/issues/238): `core.md` says that a commit made after the review is reviewed too.
+- [#232](https://github.com/brunoccalmeida/automation-template/issues/232): the generated session summary has no Pitfalls row.
 
 Its notes tell the projects to run `copier update`, and that a secret in an old merge commit can now turn their CI red.
 
@@ -70,5 +68,6 @@ Its notes tell the projects to run `copier update`, and that a secret in an old 
 | supabase-app-hardening | `copier update` from v1.0.1 straight to v2.2.1, never to a version in between, which would skip `docs/ai-workflow/README.md` ([#204](https://github.com/brunoccalmeida/automation-template/issues/204)). No conflict on a throwaway clone (2026-12-22). In its next session, check that the template update warning shows ([#195](https://github.com/brunoccalmeida/automation-template/issues/195)) |
 | playwright-nextjs-e2e-ci, uat-automation-framework | Copy [`core.md`](../.claude/rules/core.md) unchanged and reduce the project's rules to its own layer ([#45](https://github.com/brunoccalmeida/automation-template/issues/45)). Create the `reviewer-miss` label |
 | doc-intake-pipeline, carreira | Create the `reviewer-miss` label ([#38](https://github.com/brunoccalmeida/automation-template/issues/38)) |
+| supabase-app-hardening, playwright-qa-starter-kit, doc-intake-pipeline | Move the pitfalls out of the session summary, by the list in `close-mission` step 3 ([#232](https://github.com/brunoccalmeida/automation-template/issues/232)). On 2026-12-24 the summaries had 6,599, 3,398 and 3,145 words. Start with supabase-app-hardening, the largest. If one grows back past 2,000 after that, make the count a CI check |
 
-The plugin was updated to `38b49ec` in all seven projects that use it (these six and this repository) on 2026-12-23, with `claude plugin marketplace update brunoccalmeida-plugins`, then `claude plugin update mission@brunoccalmeida-plugins --scope project` in each project root.
+The plugin was updated to `38b49ec` in all seven projects that use it (these six and this repository) on 2026-12-23, with `claude plugin marketplace update brunoccalmeida-plugins`, then `claude plugin update mission@brunoccalmeida-plugins --scope project` in each project root. Since then only this repository and supabase-app-hardening got a newer one, so the others need the update to get [#232](https://github.com/brunoccalmeida/automation-template/issues/232).
