@@ -3,8 +3,8 @@
 Each test guards an author error the reviewer caught in a merged mission:
 a relative link left pointing at a moved path (#83) and a table row split
 by a stray line break (#73), a path-scoped rule whose patterns no longer
-match a file, so it never loads (#100), an ADR missing from the index
-(#223), or a session summary that grew into a history (#229). template/ is left out: its links
+match a file, so it never loads (#100), or an ADR missing from the index
+(#223). template/ is left out: its links
 resolve only after rendering, and test_template.py checks them in the
 generated project. So is the eval plugin's copy of a template skill
 (evals/flaky-triage/skills/): test_template.py keeps it identical to the
@@ -31,11 +31,6 @@ FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
 OPTIONAL_PATTERNS = {"AGENTS.md"}
 # Byte-identical copies of template files (test_template.py enforces it)
 TEMPLATE_COPIES = {"evals/flaky-triage/skills/flaky-triage/SKILL.md"}
-# Every mission reads the summary at its start. Its text already said "only
-# the state and the next mission" while it grew from 1,107 to 7,137 words
-# (#229), so the size is checked. The number is a judgment, the target of #229
-SESSION_SUMMARY = ROOT / "docs" / "PROJECT_SESSION_SUMMARY.md"
-SESSION_SUMMARY_WORD_LIMIT = 2000
 CI_WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
 DOCS_PATHSPECS = re.compile(r"^\s*docs-pathspecs:\s*'([^']*)'\s*$", re.MULTILINE)
 
@@ -136,15 +131,6 @@ class RepositoryDocsTest(unittest.TestCase):
         rows = re.findall(r"(?m)^\| \[\d{4}\]\(([^)]+)\) \|", index.read_text(encoding="utf-8"))
         records = [Path(name).name for name in _tracked("docs/adr/[0-9]*.md")]
         self.assertEqual(rows, sorted(records), "docs/adr/README.md must have one row per ADR, in order")
-
-    def test_session_summary_stays_short(self) -> None:
-        words = len(SESSION_SUMMARY.read_text(encoding="utf-8").split())
-        self.assertLessEqual(
-            words,
-            SESSION_SUMMARY_WORD_LIMIT,
-            f"{SESSION_SUMMARY.name} has {words} words: keep the state and the next mission, and move the rest "
-            "to where its first paragraph says",
-        )
 
     def test_path_scoped_rules_match_a_file(self) -> None:
         # A rule loads only when Claude reads, writes or edits a file its

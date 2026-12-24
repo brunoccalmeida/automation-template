@@ -492,7 +492,7 @@ class GeneratedProjectTest(unittest.TestCase):
         self.assertEqual(broken, [], "links to files that do not exist")
 
     def test_docs_check_passes_the_render_and_rejects_later_edits(self) -> None:
-        # The shipped check (#113) keeps both rules after the project edits
+        # The shipped check (#113) keeps these rules after the project edits
         # its own files: the render passes, and each probe edit fails it
         with tempfile.TemporaryDirectory() as tmp:
             project = Path(tmp) / "project"
@@ -512,12 +512,14 @@ class GeneratedProjectTest(unittest.TestCase):
             probes = {
                 "a 201-line CLAUDE.md": (claude_md, "".join(f"line {n}\n" for n in range(201)), "CLAUDE.md: 201 lines"),
                 "a broken link": (claude_md, original + "\nSee [the guide](docs/missing.md).\n", "links to docs/missing.md"),
+                "a 2,001-word session summary": (project / "docs" / "PROJECT_SESSION_SUMMARY.md", "word " * 2001, "2001 words"),
             }
             for probe, (path, text, message) in probes.items():
                 with self.subTest(probe=probe):
+                    before = path.read_text(encoding="utf-8")
                     path.write_text(text, encoding="utf-8")
                     result = check()
-                    path.write_text(original, encoding="utf-8")
+                    path.write_text(before, encoding="utf-8")
                     self.assertEqual(result.returncode, 1, f"{probe} passed:\n{result.stderr}")
                     self.assertIn(message, result.stderr)
 

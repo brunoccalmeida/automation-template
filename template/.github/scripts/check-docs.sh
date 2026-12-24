@@ -1,5 +1,5 @@
 #!/bin/sh
-# Fail if a tracked Markdown file breaks one of two core rules
+# Fail if a tracked Markdown file breaks one of three rules
 # (https://github.com/brunoccalmeida/automation-template/issues/113). Run from
 # the repository root; exit 1 lists every problem. Arguments are Git
 # pathspecs added to the listing, such as ':(exclude)template'.
@@ -8,6 +8,10 @@
 #     and tokens"): CLAUDE.md or .claude/CLAUDE.md, and each .claude/rules
 #     file, in subfolders too, without a paths: frontmatter. Claude Code
 #     loads them all at launch (https://code.claude.com/docs/en/memory).
+#   - The session summary has at most 2,000 words, because every mission reads
+#     it. The number is a judgment; the summaries with no check kept growing
+#     (https://github.com/brunoccalmeida/automation-template/issues/232). Only
+#     the path the template renders is checked, not one the project moved.
 #   - A relative link or image resolves to a file or folder of the working
 #     tree. URLs, mail links and same-page anchors are not followed, and the
 #     part after # is ignored. Links in code spans and fenced blocks are not
@@ -24,6 +28,7 @@
 # and Git Bash on Windows has all of them.
 
 LIMIT=200
+WORD_LIMIT=2000
 
 for tool in git awk; do
   command -v "$tool" > /dev/null || { echo "check-docs: $tool not found on PATH" >&2; exit 2; }
@@ -52,6 +57,10 @@ size() {
     open && /^paths:/ { paths = 1 }
     END { print (scoped ? "scoped" : NR) }
   ' "$1"
+}
+
+words() {
+  awk '{ sub(/\r$/, ""); count += NF } END { print count + 0 }' "$1"
 }
 
 # Prints the target of each inline link, image and reference definition
@@ -95,6 +104,12 @@ while IFS= read -r path; do
       lines=$(size "$path")
       if [ "$lines" != scoped ] && [ "$lines" -ge "$LIMIT" ]; then
         report "$path" "$lines lines; an always-loaded rule file stays under $LIMIT (core.md, \"Context and tokens\"): move rules for one part of the code to a path-scoped rule and procedures to a skill"
+      fi
+      ;;
+    docs/PROJECT_SESSION_SUMMARY.md)
+      words=$(words "$path")
+      if [ "$words" -gt "$WORD_LIMIT" ]; then
+        report "$path" "$words words; the session summary has at most $WORD_LIMIT: keep the state and the next mission, and move the rest to where its first paragraph says"
       fi
       ;;
   esac

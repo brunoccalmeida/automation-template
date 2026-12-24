@@ -8,7 +8,15 @@ Close the mission; every item is checked, not assumed. Names in backticks such a
 
 1. **Gates green:** `check`, `test` and, if the project has one, `smoke` pass locally, on the branch's final state. A red gate is fixed before the reviewer, never skipped.
 2. **Issues up to date:** the resolved ones cited in the PR (`Closes #N`); work discovered along the way becomes new issues labeled `priority: P0/P1/P2`, following the fields of `.github/ISSUE_TEMPLATE/`, if it exists.
-3. **Session summary** (`session-summary`), on the mission branch: **state** only. A table with one idea per row (the PR queue as it will be after the merge) and the next mission recommended by the rules' priority, with links to issues and ADRs. Cite issues, not the PR number (it does not exist yet). A lasting decision becomes a rule or an ADR; a pitfall that will happen again gets a line in the summary. The history goes in the PR (step 6).
+3. **Session summary** (`session-summary`), on the mission branch: **state** only. A table with one idea per row (the PR queue as it will be after the merge) and the next mission recommended by the rules' priority, with links to issues and ADRs. Cite issues, not the PR number (it does not exist yet). A lasting decision becomes a rule or an ADR. The history goes in the PR (step 6).
+
+   A **pitfall** that will happen again never goes in the summary, which every mission reads; it goes where its task meets it:
+   - a machine can detect it: a test or a hook;
+   - it belongs to some files: a path-scoped rule or a comment in the code;
+   - it belongs to a command or a procedure, which a path-scoped rule may miss because it loads only with a matching file: the script, the skill or the document of that command. Several about one tool make a skill, whose description names the commands and errors that call for it;
+   - every task needs it: one line in the project's always-loaded rules.
+
+   Then count the summary's words (`wc -w`). Above 2,000, move out what is not state. If it was already above before this mission and no check of the project fails on it, only keep this mission from adding to it and open an issue (`priority: P2`) to reduce it, unless one is open.
 4. **README and documentation** follow what changed for whoever uses the project.
 5. **Draft the record, self-check, then the reviewer.** Before the reviewer, write the pull request title, a blank line and the body, with what is known so far, to a scratchpad file: the sections of step 6 and, under an `## Issue items` heading, a table `| Item | Where it is met, or why it is not |` with one row per item of the issue it closes. The items are each checkbox, quoted whole or by enough opening words to name only that one, and each other explicit ask, including the ones in prose; an issue with no checkbox gets the table too. Then run `sh "${CLAUDE_PLUGIN_ROOT}/scripts/check-issue-items.sh" <file>`: exit 1 names each checkbox with no row and each row to complete; do what the item asks or write why it is not met, never a row that only makes the script pass. Exit 2 (the file or an issue could not be read) and exit 127 are handled as in step 6.
 

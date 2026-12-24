@@ -6,9 +6,10 @@ Each test builds a throwaway Git repository, stages its files and runs the
 script there through sh, the way the CI job runs it.
 
 The rules behind the check: always-loaded rule files stay under 200 lines
-(core.md, "Context and tokens"), and a relative link in a tracked Markdown
-file resolves. tests/test_template.py checks both on a fresh render; this
-script keeps checking them after the project edits its own files.
+(core.md, "Context and tokens"), the session summary has at most 2,000 words
+(#232), and a relative link in a tracked Markdown file resolves.
+tests/test_template.py runs the script on a fresh render; it keeps checking
+after the project edits its own files.
 
 Run: python3 -m unittest discover -s tests -v
 """
@@ -26,6 +27,8 @@ SH = shutil.which("sh")
 GIT = ("git", "-c", "core.autocrlf=false", "-c", "core.safecrlf=false")
 TIMEOUT_SECONDS = 30
 LIMIT = 200
+SUMMARY = "docs/PROJECT_SESSION_SUMMARY.md"
+WORD_LIMIT = 2000
 SCOPED = "---\npaths:\n  - \"src/**\"\n---\n"
 
 
@@ -100,6 +103,17 @@ class CheckDocsTest(unittest.TestCase):
 
     def test_a_long_document_that_is_not_a_rule_has_no_limit(self) -> None:
         self.assertPassed(self._check({"docs/long.md": _lines(LIMIT * 2)}))
+
+    def test_a_session_summary_over_the_word_limit_is_rejected(self) -> None:
+        result = self._check({SUMMARY: "word " * (WORD_LIMIT + 1)})
+        self.assertRejected(result, SUMMARY, f"{WORD_LIMIT + 1} words")
+
+    def test_a_session_summary_at_the_word_limit_passes(self) -> None:
+        # Blank lines with CRLF endings hold no word
+        self.assertPassed(self._check({SUMMARY: "two words\r\n\r\n" * (WORD_LIMIT // 2)}))
+
+    def test_another_document_has_no_word_limit(self) -> None:
+        self.assertPassed(self._check({"docs/long.md": "word " * (WORD_LIMIT + 1)}))
 
     def test_a_broken_inline_link_is_rejected(self) -> None:
         result = self._check({"docs/guide.md": "Read [the ADR](adr/0001-gone.md#context).\n"})
