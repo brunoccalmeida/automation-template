@@ -20,7 +20,7 @@ Project state between chats, read at the start of each mission. It keeps only th
 
 No P0 or P1 is open. In order:
 
-1. [#236](https://github.com/brunoccalmeida/automation-template/issues/236): `ship-pr` does not see a version that changed inside a Dependabot group (P2, bug).
+1. [#236](https://github.com/brunoccalmeida/automation-template/issues/236): `ship-pr` does not see a version that changed inside a Dependabot group (P2, bug). First because it can merge a version nobody approved; #216 at worst delays a session start.
 2. [#216](https://github.com/brunoccalmeida/automation-template/issues/216): the version hooks can prompt over SSH (P2, bug).
 
 ## Queue
