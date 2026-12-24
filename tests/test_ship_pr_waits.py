@@ -132,6 +132,12 @@ class DependabotRouteTest(unittest.TestCase):
         self.assertEqual(users, {"ship-dependabot"})
         self.assertEqual([file.parent.name for file in SKILLS.rglob("dependabot-rebase.md")], ["ship-dependabot"])
 
+    def test_auto_merge_is_off_before_any_rebase(self) -> None:
+        # Left on by hand or by an older ship-pr, it would merge the rebase
+        text = (SKILLS / "ship-dependabot" / "SKILL.md").read_text(encoding="utf-8")
+        before_rebase = text.partition("**Bring it up to date:**")[0]
+        self.assertIn("--disable-auto", before_rebase, "auto-merge has to be off before the branch is updated")
+
 
 class WaitLoopTest(unittest.TestCase):
     def assert_line(self, result: subprocess.CompletedProcess, expected: str) -> None:

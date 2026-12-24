@@ -16,6 +16,7 @@ Both were read from the skill's text; no such merge was observed.
 
 1. **`ship-pr` stops on a Dependabot pull request** in its first step, before any write, and names `/mission:ship-dependabot`, which ships a single one too. For any other pull request it keeps auto-merge.
 2. **The rebase procedure belongs to `ship-dependabot`,** its only user, without the comparison of titles: `dependabot-batch.sh check` compares the versions right before the merge.
+3. **`ship-dependabot` turns auto-merge off in every approved pull request before it updates the first one.** It did so only after the rebase, so an auto-merge turned on earlier could merge the rebase with no check.
 
 The principle is one path with one protection (DRY), instead of two to keep equal.
 
