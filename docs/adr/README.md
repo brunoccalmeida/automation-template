@@ -34,3 +34,4 @@ An accepted record is never rewritten. A decision that changes gets a new record
 | [0026](0026-keep-gitleaks-over-betterleaks-v2.md) | The secret scan stays on gitleaks; Betterleaks v2 raises too many false alarms on test projects, with the facts that reopen the evaluation | Accepted |
 | [0027](0027-secret-scan-fails-when-the-history-is-not-read.md) | The secret scan fails when gitleaks could not read the whole history, by two lines of its log, tested with the pinned release | Accepted; gap on merge commits closed by 0028 |
 | [0028](0028-secret-scan-reads-merge-commits.md) | The secret scan reads merge commits: git's `remerge` format, and a second scan with `first-parent` for merges of three or more parents | Accepted |
+| [0029](0029-one-approval-ships-a-dependabot-batch.md) | One approval of a table ships a batch of Dependabot pull requests; a script decides what that approval does not cover | Accepted |

@@ -28,7 +28,7 @@ PLUGIN_ROOT = Path(__file__).resolve().parent.parent / "plugins" / "mission"
 HOOKS_FILE = PLUGIN_ROOT / "hooks" / "hooks.json"
 SH = shutil.which("sh")
 TIMEOUT_SECONDS = 30
-GUARDED = ("mission:ship-pr", "mission:close-mission")
+GUARDED = ("mission:ship-pr", "mission:ship-dependabot", "mission:close-mission")
 
 
 def setUpModule() -> None:
@@ -106,7 +106,7 @@ class GuardMatcherTest(unittest.TestCase):
                 self.assertRegex(command, guard_group()["matcher"])
 
     def test_does_not_match_other_commands(self) -> None:
-        for command in ("mission:ship-pr-later", "other:mission:ship-pr", "ship-pr", "mission:close-mission2"):
+        for command in ("mission:ship-pr-later", "other:mission:ship-pr", "ship-pr", "mission:close-mission2", "mission:ship-dependabot2"):
             with self.subTest(command=command):
                 self.assertIsNone(re.search(guard_group()["matcher"], command))
 

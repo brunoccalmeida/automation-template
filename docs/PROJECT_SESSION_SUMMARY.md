@@ -20,8 +20,8 @@ Project state between chats, read at the start of each mission. It keeps only th
 
 No P0 or P1 is open. In order:
 
-1. [#209](https://github.com/brunoccalmeida/automation-template/issues/209): a skill that ships a batch of Dependabot pull requests (no priority label yet).
-2. [#216](https://github.com/brunoccalmeida/automation-template/issues/216): the version hooks can prompt over SSH (P2, bug).
+1. [#216](https://github.com/brunoccalmeida/automation-template/issues/216): the version hooks can prompt over SSH (P2, bug).
+2. [#236](https://github.com/brunoccalmeida/automation-template/issues/236): `ship-pr` does not see a version that changed inside a Dependabot group (P2, bug).
 
 ## Queue
 
@@ -52,11 +52,13 @@ No P0 or P1 is open. In order:
 - [#221](https://github.com/brunoccalmeida/automation-template/issues/221) and [#223](https://github.com/brunoccalmeida/automation-template/issues/223): `secret-scan` fails when it cannot read the history, and reads merge commits.
 - [#227](https://github.com/brunoccalmeida/automation-template/issues/227): the source rule of `core.md` and a row of `AGENT_TOKEN_SPEND.md`.
 - [#230](https://github.com/brunoccalmeida/automation-template/issues/230): the `Issue items` section of the pull request template.
+- [#209](https://github.com/brunoccalmeida/automation-template/issues/209): `core.md` allows `/mission:ship-dependabot`.
 
 Its notes tell the projects to run `copier update`, and that a secret in an old merge commit can now turn their CI red.
 
-**On the next Dependabot round,** check two things; a gap becomes an issue:
+**On the next Dependabot round,** check three things; a gap becomes an issue:
 
+- `/mission:ship-dependabot` ships a real batch ([#209](https://github.com/brunoccalmeida/automation-template/issues/209)). Its script was run on real pull requests, its merges were not. On 2026-12-24, playwright-nextjs-e2e-ci (3), playwright-qa-starter-kit (2) and doc-intake-pipeline (1) had some open.
 - An action used by both `core-checks.yml` copies gets one pull request that changes both ([ADR 0020](adr/0020-dependabot-bumps-the-template-workflow-copies.md), not yet seen working).
 - `ship-pr` takes its Dependabot path as written ([#139](https://github.com/brunoccalmeida/automation-template/issues/139), [#145](https://github.com/brunoccalmeida/automation-template/issues/145), [#148](https://github.com/brunoccalmeida/automation-template/issues/148), [#202](https://github.com/brunoccalmeida/automation-template/issues/202)).
 

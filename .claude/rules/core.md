@@ -133,7 +133,8 @@ reason, and prevention.
   its branch and run CI again.
 - Before opening the pull request, `mission:reviewer` reviews the diff against the issue and
   `REVIEW.md`; fix valid findings and record dismissed ones with the reason.
-- Only the user merges, with `/mission:ship-pr`; never `--admin`.
+- Only the user merges, with `/mission:ship-pr` or, for a batch of Dependabot pull requests,
+  `/mission:ship-dependabot`; never `--admin`.
 - Never commit credentials; `.env` stays out of Git.
 
 ## Engineering defaults

@@ -1,8 +1,8 @@
 #!/bin/sh
-# UserPromptExpansion hook for /mission:ship-pr: block it unless it is the
-# first message of a fresh chat (after /clear), so the merge phase does not
-# re-send the context of the chat that implemented the mission on every tool
-# call (issue #30).
+# UserPromptExpansion hook for /mission:ship-pr and /mission:ship-dependabot:
+# block them unless they are the first message of a fresh chat (after /clear),
+# so the merge phase does not re-send the context of the chat that implemented
+# the mission on every tool call (issue #30).
 #
 # A chat has prior conversation when its transcript holds an assistant
 # record. The transcript may lag the current turn (Hooks reference, common
@@ -26,6 +26,14 @@ transcript=$(printf '%s' "$input" | tr -d '\r\n' |
   sed -nE 's/.*"transcript_path"[[:space:]]*:[[:space:]]*"(([^"\\]|\\.)*)".*/\1/p' |
   sed -e 's/\\"/"/g' -e 's/\\\//\//g' -e 's/\\\\/\\/g')
 
+# The typed command, for the message; the matcher lets only these two through
+command=$(printf '%s' "$input" | tr -d '\r\n' |
+  sed -nE 's/.*"command_name"[[:space:]]*:[[:space:]]*"(mission:ship-[a-z]+)".*/\1/p')
+case $command in
+  mission:ship-dependabot) again="/$command" kept="GitHub holds the pull requests, and the command lists them again" ;;
+  *) again="/mission:ship-pr <n>" kept="the PR and the session summary hold everything the skill needs" ;;
+esac
+
 if [ -z "$transcript" ]; then
   say "no transcript_path in the hook input; allowing"
   exit 0
@@ -47,4 +55,4 @@ case $? in
     ;;
 esac
 
-printf '%s\n' '{"decision":"block","reason":"/mission:ship-pr only runs as the first message of a fresh chat: this chat already has a conversation, and every tool call while waiting for the merge would resend all of that context. Run /clear and then /mission:ship-pr <n> again; the PR and the session summary hold everything the skill needs."}'
+printf '{"decision":"block","reason":"%s only runs as the first message of a fresh chat: this chat already has a conversation, and every tool call while waiting for the merge would resend all of that context. Run /clear and then %s again; %s."}\n' "${again%% *}" "$again" "$kept"

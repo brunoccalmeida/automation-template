@@ -31,7 +31,7 @@
     ],
     "UserPromptExpansion": [
       {
-        "matcher": "^mission:(ship-pr|close-mission)$",
+        "matcher": "^mission:(ship-pr|ship-dependabot|close-mission)$",
         "hooks": [
           {
             "type": "command",
@@ -41,7 +41,7 @@
         ]
       },
       {
-        "matcher": "^mission:ship-pr$",
+        "matcher": "^mission:(ship-pr|ship-dependabot)$",
         "hooks": [
           {
             "type": "command",
