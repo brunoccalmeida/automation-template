@@ -321,6 +321,11 @@ class CheckTest(BatchTest):
                 self.assert_stops(run, f"commit not from Dependabot: {'c' * 40} fix: allow it")
                 self.assertIn(f"#7\thead\t{'c' * 40}", run.stdout.splitlines())
 
+    def test_stops_on_a_commit_with_an_empty_message(self) -> None:
+        # From gojq 0.12.20 (gh 2.107.0) on, splitting an empty text gives no item
+        run = self.check_new(commit(single("a", "1.0.0", "1.1.0")), commit("", sha="c" * 40, login="someone"))
+        self.assert_stops(run, f"commit not from Dependabot: {'c' * 40} ")
+
     def test_versions_come_from_dependabots_commits_only(self) -> None:
         ours = commit("Updates `a` from 1.0.0 to 1.1.0", sha="c" * 40, login="someone")
         run = self.check_new(ours)

@@ -60,16 +60,17 @@ def shown: "\(.name) \(.from // "?") -> \(.to)";
   (select($updates == [] or (($updates | map(.name)) + $removed | unique | length) < ($named | length))
    | ["stop", "Dependabot'\''s message does not state every version (at \($head))"]),
   (.[] | select(dependabot | not)
-   | ["stop", "commit not from Dependabot: \(.sha) \(.commit.message | split("\n")[0])"])
+   | ["stop", "commit not from Dependabot: \(.sha) \(.commit.message | split("\n")[0] // "")"])
 | join("\t")'
 
 # The body carries the release notes, where a security fix may be the only
 # place that says so. The part Dependabot adds under them names
-# vulnerabilities in every update, so it is cut first.
+# vulnerabilities in every update, so it is cut first. The `// ""` after a
+# split is for an empty text: from gojq 0.12.20 (gh 2.107.0) on, it has no [0].
 # shellcheck disable=SC2016
 notes='
-(.body // "" | split("\n[![Dependabot compatibility score]")[0]
-  | split("\nDependabot will resolve any conflicts with this PR")[0]) as $body
+(.body // "" | split("\n[![Dependabot compatibility score]")[0] // ""
+  | split("\nDependabot will resolve any conflicts with this PR")[0] // "") as $body
 | ([$body | scan("GHSA(?:-[0-9a-z]{4}){3}|CVE-[0-9]{4}-[0-9]+")] | unique) as $ids
 | ["title", .title],
   (if $ids != [] then ["security", ($ids | join(", "))]
