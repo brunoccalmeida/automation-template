@@ -18,7 +18,9 @@ Project state between chats, read at the start of each mission. It keeps only th
 
 ## Next mission
 
-No P0 or P1 is open. [#216](https://github.com/brunoccalmeida/automation-template/issues/216): the version hooks can prompt over SSH (P2, bug). It is the only open issue that waits for nothing, but no local project uses an SSH address, so the pending work of the other projects, below, may be worth more.
+[#245](https://github.com/brunoccalmeida/automation-template/issues/245): run the tests on Linux, macOS and Windows (P1), here, in the generated projects and, with one issue in each repository, in the existing ones. CI runs only on Linux, so a test that depended on the system was found by hand ([#244](https://github.com/brunoccalmeida/automation-template/issues/244)).
+
+After it, [#216](https://github.com/brunoccalmeida/automation-template/issues/216): the version hooks can prompt over SSH (P2, bug). It waits for nothing, but no local project uses an SSH address, so the pending work of the other projects, below, may be worth more.
 
 ## Queue
 
