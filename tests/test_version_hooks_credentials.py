@@ -26,6 +26,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import test_check_plugin_version as plugin_version
 import test_check_template_version as template_version
@@ -42,8 +43,22 @@ def setUpModule() -> None:
 class PrivateRepositoryHandler(http.server.SimpleHTTPRequestHandler):
     """Serves a bare repository over git's dumb HTTP protocol, behind a login."""
 
+    # When true, only the objects ask for the login: HEAD can be read, the
+    # history cannot
+    public_refs = False
+    # When set, only the first read of the refs (ls-remote) is answered; the
+    # next one (the fetch) waits for this event
+    stall: threading.Event | None = None
+    refs_reads = 0
+
     def do_GET(self) -> None:
-        if self.headers.get("Authorization") == AUTHORIZATION:
+        if self.stall is not None and "/info/refs" in self.path:
+            type(self).refs_reads += 1
+            if self.refs_reads > 1:
+                self.stall.wait(3 * HOOK_TIMEOUT_SECONDS)
+                return
+        public = self.public_refs and "/objects/" not in self.path
+        if public or self.headers.get("Authorization") == AUTHORIZATION:
             super().do_GET()
             return
         self.send_response(401)
@@ -140,6 +155,40 @@ class VersionHooksCredentialsTest(unittest.TestCase):
                 self.assert_skips_without_a_prompt({**self.git_environment(stored=False), name: self.askpass()})
         with self.subTest(source="core.askPass"):
             self.assert_skips_without_a_prompt(self.git_environment(stored=False, askpass_config=True))
+
+    def test_fetching_the_history_opens_no_window(self) -> None:
+        # The plugin's hook fetches after ls-remote, and that asks on its own
+        environments = {
+            "helper": self.git_environment(stored=False),
+            "askpass": {**self.git_environment(stored=False), "GIT_ASKPASS": self.askpass()},
+        }
+        with mock.patch.object(PrivateRepositoryHandler, "public_refs", True):
+            for source, env in environments.items():
+                with self.subTest(source=source):
+                    self.prompts.write_text("", encoding="utf-8")
+
+                    run = plugin_version.run_hook(self.plugin_root, env=env)
+
+                    self.assertEqual(self.prompts.read_text(encoding="utf-8"), "", "the hook asked for a credential")
+                    self.assertEqual(run.returncode, 0, run.stderr)
+                    self.assertIn("could not fetch the history", run.stderr)
+                    self.assertIn("systemMessage", json.loads(run.stdout))
+
+    def test_a_stalled_fetch_still_warns_before_the_timeout(self) -> None:
+        # Past its timeout the hook is killed and an outdated plugin goes unsaid
+        release = threading.Event()
+        self.addCleanup(release.set)
+        with mock.patch.multiple(PrivateRepositoryHandler, public_refs=True, stall=release, refs_reads=0):
+            started = time.monotonic()
+
+            run = plugin_version.run_hook(self.plugin_root, env=self.git_environment(stored=False))
+
+            elapsed = time.monotonic() - started
+            self.assertGreater(PrivateRepositoryHandler.refs_reads, 1, "the fetch never reached the server")
+        self.assertLess(elapsed, HOOK_TIMEOUT_SECONDS)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("could not fetch the history", run.stderr)
+        self.assertIn("systemMessage", json.loads(run.stdout))
 
     def test_a_stored_credential_still_reads_a_private_repository(self) -> None:
         for reason, run_hook in self.hooks.items():

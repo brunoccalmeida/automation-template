@@ -79,6 +79,16 @@ def make_published_repository(directory: Path) -> tuple[Path, str]:
     return repository, git("rev-parse", "HEAD", cwd=repository)
 
 
+def commit_file(repository: Path, name: str, content: str) -> str:
+    """Commit one file to the published repository; returns the new HEAD SHA."""
+    path = repository / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf-8", newline="\n")
+    git("add", "--", name, cwd=repository)
+    git("commit", "--quiet", "-m", f"change {name}", cwd=repository)
+    return git("rev-parse", "HEAD", cwd=repository)
+
+
 def make_cache_entry(directory: Path, version: str, repository: str | None) -> Path:
     """A plugin root like cache/<marketplace>/mission/<version>/."""
     root = directory / "cache" / version
@@ -201,6 +211,73 @@ class CheckPluginVersionTest(unittest.TestCase):
         for source in SOURCES:
             with self.subTest(source=source):
                 self.assert_silent(run_hook(root, source))
+
+    def run_with_temporary_directory(self, root: Path) -> subprocess.CompletedProcess:
+        """Run the hook with a TMPDIR of its own and check that it is left empty."""
+        temporary = self.directory / "hook tmp"
+        temporary.mkdir(exist_ok=True)
+        run = run_hook(root, env={"TMPDIR": temporary.as_posix()})
+        self.assertEqual(list(temporary.iterdir()), [], "the hook left a temporary directory behind")
+        return run
+
+    def assert_warns(self, run: subprocess.CompletedProcess, installed: str, published: str) -> None:
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertNotEqual(run.stdout.strip(), "", f"no warning printed; stderr: {run.stderr}")
+        message = json.loads(run.stdout)["systemMessage"]
+        self.assertIn(installed[:12], message)
+        self.assertIn(published[:12], message)
+
+    def test_is_silent_when_the_merges_since_did_not_touch_the_plugin(self) -> None:
+        # HEAD moves with every merge, but the update would install the same files
+        installed = commit_file(self.repository, "plugins/mission/README.md", "one\n")
+        commit_file(self.repository, "docs/summary.md", "state\n")
+        root = make_cache_entry(self.directory, installed[:12], self.repository.as_posix())
+
+        self.assert_silent(self.run_with_temporary_directory(root))
+
+    def test_is_silent_when_a_plugin_change_was_reverted(self) -> None:
+        installed = commit_file(self.repository, "plugins/mission/README.md", "one\n")
+        commit_file(self.repository, "plugins/mission/README.md", "two\n")
+        commit_file(self.repository, "plugins/mission/README.md", "one\n")
+        root = make_cache_entry(self.directory, installed[:12], self.repository.as_posix())
+
+        self.assert_silent(self.run_with_temporary_directory(root))
+
+    def test_warns_when_the_plugin_changed_before_the_last_merge(self) -> None:
+        # The last merge alone does not touch the plugin; an earlier one does
+        installed = commit_file(self.repository, "plugins/mission/README.md", "one\n")
+        commit_file(self.repository, "plugins/mission/README.md", "two\n")
+        published = commit_file(self.repository, "docs/summary.md", "state\n")
+        root = make_cache_entry(self.directory, installed[:12], self.repository.as_posix())
+
+        run = self.run_with_temporary_directory(root)
+
+        self.assert_warns(run, installed, published)
+        self.assertEqual(run.stderr, "", "a comparison that worked has nothing to report")
+
+    def test_warns_when_the_installed_commit_is_not_in_the_published_history(self) -> None:
+        published = commit_file(self.repository, "plugins/mission/README.md", "one\n")
+        root = make_cache_entry(self.directory, "0123456789ab", self.repository.as_posix())
+
+        run = self.run_with_temporary_directory(root)
+
+        self.assert_warns(run, "0123456789ab", published)
+        self.assertIn("could not find plugins/mission in 0123456789ab", run.stderr)
+
+    def test_warns_when_the_history_cannot_be_fetched(self) -> None:
+        # ls-remote reads only the refs; without the objects, the fetch fails
+        installed = commit_file(self.repository, "plugins/mission/README.md", "one\n")
+        published = commit_file(self.repository, "docs/summary.md", "state\n")
+        shutil.rmtree(self.repository / ".git" / "objects")
+        (self.repository / ".git" / "objects").mkdir()
+        root = make_cache_entry(self.directory, installed[:12], self.repository.as_posix())
+        listed = git("ls-remote", self.repository.as_posix(), "HEAD", cwd=self.directory)
+        self.assertIn(published, listed, "the setup must leave HEAD readable")
+
+        run = self.run_with_temporary_directory(root)
+
+        self.assert_warns(run, installed, published)
+        self.assertIn("could not fetch the history", run.stderr)
 
     def test_fails_open_when_the_published_version_cannot_be_read(self) -> None:
         # Stands for offline or an unreachable host: ls-remote fails the same way

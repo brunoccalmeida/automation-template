@@ -1,6 +1,6 @@
 #!/bin/sh
 # SessionStart hook (matcher "startup|clear"): warn the user and Claude when
-# the installed plugin is not the published one (issues #32 and #194).
+# the installed plugin is not the published one (issues #32, #194 and #247).
 # Updates stay manual (autoUpdate: false); this makes the drift visible. It
 # runs on /clear too because the published version moves with each merge
 # while a session stays open, and /clear is how such a session starts its
@@ -14,21 +14,25 @@
 #
 # Published version: HEAD of the repository named by "repository" in the
 # manifest, read with git ls-remote. It assumes the plugin is hosted in the
-# marketplace repository it names, as this one is. A merge that touches only
-# documentation also moves HEAD, and then an update really does install a
-# new version, so the warning is accurate, not noise.
+# marketplace repository it names, as this one is.
 #
-# The warning goes out twice, and only when the versions differ: as
+# Every merge moves HEAD, also one that leaves the plugin alone, and an update
+# then installs a new version with the same files. So when the versions differ,
+# the plugin's directory is compared in both commits, and equal means silent.
+# When that cannot be compared, the warning goes out: a needless one costs
+# less than a missed one.
+#
+# The warning goes out twice, and only when the plugin differs: as
 # systemMessage, the "warning message shown to the user", and as
 # additionalContext, added to Claude's context before the first prompt, so
 # the mission proposal can say to update first (Hooks reference, JSON output
-# and SessionStart decision control). When they match, nothing is printed:
+# and SessionStart decision control). When it is the same, nothing is printed:
 # plain stdout would enter Claude's context too. The context is written as
 # facts, not commands, as the Hooks reference advises ("Add context for
-# Claude"). It guards visibility, not safety:
-# anything unexpected prints nothing and says why on stderr. POSIX sh, grep,
-# sed and git only, because the plugin runs in projects of any stack, and on
-# Windows through Git Bash.
+# Claude"). It guards visibility, not safety: when the published version
+# cannot be read, it prints nothing and says why on stderr. POSIX sh, grep,
+# sed, mktemp and git only, because the plugin runs in projects of any stack,
+# and on Windows through Git Bash.
 
 say() {
   printf 'check-plugin-version: %s\n' "$*" >&2
@@ -75,7 +79,8 @@ fi
 # Credential Manager that asks on its own is not covered, nor is ssh (#216). git's own
 # credential.interactive=false is not used: git reads it only since 2.47.
 # git's error goes to stderr.
-published=$(GIT_TERMINAL_PROMPT=0 GIT_ASKPASS='' GCM_INTERACTIVE=false git ls-remote "$repository" HEAD | tr -d '\r' |
+export GIT_TERMINAL_PROMPT=0 GIT_ASKPASS='' GCM_INTERACTIVE=false
+published=$(git ls-remote "$repository" HEAD | tr -d '\r' |
   sed -nE 's/^([0-9a-f]{40})[[:space:]]+HEAD$/\1/p' | cut -c1-12)
 if [ -z "$published" ]; then
   say "could not read HEAD of $repository; skipping"
@@ -83,6 +88,49 @@ if [ -z "$published" ]; then
 fi
 
 if [ "$installed" = "$published" ]; then
+  exit 0
+fi
+
+# Succeeds only when the plugin's directory is the same git tree in both
+# commits. The installed version is a short SHA, which a server does not
+# resolve, so the history is fetched into a temporary repository. No --filter
+# to leave the file contents out: it makes git fetch a missing object on
+# demand, and with a server that ignores the filter and refuses the objects,
+# git 2.39.5 started itself again without end (seen in #247). The installed
+# directory itself is not compared: Claude Code adds files of its own to it
+# (.in_use).
+# No automatic maintenance: it could still be writing when the directory is
+# removed. A slow fetch must end before the hook's 10-second timeout, which
+# would drop the warning: git aborts a transfer that stays below LOW_SPEED_LIMIT
+# bytes per second for LOW_SPEED_TIME seconds
+# (https://git-scm.com/docs/git-config, http.lowSpeedLimit). 4 seconds cut a
+# normal fetch from GitHub short (#247); 6 leave time for the ls-remote.
+plugin_path=plugins/mission
+same_plugin() {
+  # The template is explicit because macOS mktemp ignores TMPDIR without one
+  history=$(mktemp -d "${TMPDIR:-/tmp}/check-plugin-version.XXXXXX") || {
+    say "could not create a temporary directory; not comparing $plugin_path"
+    return 1
+  }
+  trap 'rm -rf "$history"' EXIT
+  if ! git init --quiet --bare "$history" ||
+    ! GIT_HTTP_LOW_SPEED_LIMIT=1000000 GIT_HTTP_LOW_SPEED_TIME=6 \
+      git --git-dir="$history" -c gc.auto=0 -c maintenance.auto=false \
+      fetch --quiet --no-tags "$repository" HEAD; then
+    say "could not fetch the history of $repository; not comparing $plugin_path"
+    return 1
+  fi
+  for commit in "$installed" "$published"; do
+    if ! git --git-dir="$history" rev-parse --verify --quiet "$commit:$plugin_path" >/dev/null; then
+      say "could not find $plugin_path in $commit; not comparing it"
+      return 1
+    fi
+  done
+  [ "$(git --git-dir="$history" rev-parse "$installed:$plugin_path")" = \
+    "$(git --git-dir="$history" rev-parse "$published:$plugin_path")" ]
+}
+
+if same_plugin; then
   exit 0
 fi
 
