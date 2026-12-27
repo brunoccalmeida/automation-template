@@ -18,7 +18,9 @@ Project state between chats, read at the start of each mission. It keeps only th
 
 ## Next mission
 
-No P0 or P1 is open. [#216](https://github.com/brunoccalmeida/automation-template/issues/216): the version hooks can prompt over SSH (P2, bug). It is the only open issue that waits for nothing, but no local project uses an SSH address, so the pending work of the other projects, below, may be worth more.
+[#245](https://github.com/brunoccalmeida/automation-template/issues/245): run the tests on Linux, macOS and Windows (P1), here, in the generated projects and, with one issue in each repository, in the existing ones. CI runs only on Linux, so a test that depended on the system was found by hand ([#244](https://github.com/brunoccalmeida/automation-template/issues/244)).
+
+After it, [#216](https://github.com/brunoccalmeida/automation-template/issues/216): the version hooks can prompt over SSH (P2, bug). It waits for nothing, but no local project uses an SSH address, so the pending work of the other projects, below, may be worth more.
 
 ## Queue
 
@@ -70,4 +72,4 @@ Its notes tell the projects to run `copier update`, that a secret in an old merg
 | doc-intake-pipeline, carreira | Create the `reviewer-miss` label ([#38](https://github.com/brunoccalmeida/automation-template/issues/38)) |
 | supabase-app-hardening, playwright-qa-starter-kit, doc-intake-pipeline, uat-automation-framework | After updating the plugin, move the pitfalls out of the session summary, by the list in `close-mission` step 3 ([#232](https://github.com/brunoccalmeida/automation-template/issues/232)). In the first two, also bring the first paragraph in line with the [template's summary](../template/docs/PROJECT_SESSION_SUMMARY.md.jinja). On 2026-12-24 the summaries had 6,599, 3,398, 3,145 and 2,400 words. Start with supabase-app-hardening, the largest. The first two do it before they update to the next release, whose docs check fails above 2,000 words; doc-intake-pipeline, not generated from the template, gets a check of its own; uat-automation-framework is within its own limit (16,000 characters) and only has pitfalls to move |
 
-The plugin was updated to `38b49ec` in all seven projects that use it (these six and this repository) on 2026-12-23, with `claude plugin marketplace update brunoccalmeida-plugins`, then `claude plugin update mission@brunoccalmeida-plugins --scope project` in each project root. All seven, this repository included, need the same update again to get the new `close-mission` step 3 ([#232](https://github.com/brunoccalmeida/automation-template/issues/232)); until then the old step still sends pitfalls to the summary.
+The plugin was updated to `38b49ec` in all seven projects that use it (these six and this repository) on 2026-12-23, with `claude plugin marketplace update brunoccalmeida-plugins`, then `claude plugin update mission@brunoccalmeida-plugins --scope project` in each project root. The new `close-mission` step 3 ([#232](https://github.com/brunoccalmeida/automation-template/issues/232)) needs the same update again. This repository and doc-intake-pipeline got it on 2026-12-27, on the Mac; in the other five, the old step sends pitfalls to the summary until they are updated.
