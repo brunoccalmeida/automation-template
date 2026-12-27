@@ -29,10 +29,10 @@
 # and SessionStart decision control). When it is the same, nothing is printed:
 # plain stdout would enter Claude's context too. The context is written as
 # facts, not commands, as the Hooks reference advises ("Add context for
-# Claude"). It guards visibility, not safety:
-# anything unexpected prints nothing and says why on stderr. POSIX sh, grep,
-# sed and git only, because the plugin runs in projects of any stack, and on
-# Windows through Git Bash.
+# Claude"). It guards visibility, not safety: when the published version
+# cannot be read, it prints nothing and says why on stderr. POSIX sh, grep,
+# sed, mktemp and git only, because the plugin runs in projects of any stack,
+# and on Windows through Git Bash.
 
 say() {
   printf 'check-plugin-version: %s\n' "$*" >&2
@@ -100,7 +100,11 @@ fi
 # directory itself is not compared: Claude Code adds files of its own to it
 # (.in_use).
 # No automatic maintenance: it could still be writing when the directory is
-# removed.
+# removed. A slow fetch must end before the hook's 10-second timeout, which
+# would drop the warning: git aborts a transfer that stays below LOW_SPEED_LIMIT
+# bytes per second for LOW_SPEED_TIME seconds
+# (https://git-scm.com/docs/git-config, http.lowSpeedLimit). 4 seconds cut a
+# normal fetch from GitHub short (#247); 6 leave time for the ls-remote.
 plugin_path=plugins/mission
 same_plugin() {
   # The template is explicit because macOS mktemp ignores TMPDIR without one
@@ -109,9 +113,9 @@ same_plugin() {
     return 1
   }
   trap 'rm -rf "$history"' EXIT
-  trap 'exit 0' HUP INT TERM
   if ! git init --quiet --bare "$history" ||
-    ! git --git-dir="$history" -c gc.auto=0 -c maintenance.auto=false \
+    ! GIT_HTTP_LOW_SPEED_LIMIT=1000000 GIT_HTTP_LOW_SPEED_TIME=6 \
+      git --git-dir="$history" -c gc.auto=0 -c maintenance.auto=false \
       fetch --quiet --no-tags "$repository" HEAD; then
     say "could not fetch the history of $repository; not comparing $plugin_path"
     return 1

@@ -46,8 +46,17 @@ class PrivateRepositoryHandler(http.server.SimpleHTTPRequestHandler):
     # When true, only the objects ask for the login: HEAD can be read, the
     # history cannot
     public_refs = False
+    # When set, only the first read of the refs (ls-remote) is answered; the
+    # next one (the fetch) waits for this event
+    stall: threading.Event | None = None
+    refs_reads = 0
 
     def do_GET(self) -> None:
+        if self.stall is not None and "/info/refs" in self.path:
+            type(self).refs_reads += 1
+            if self.refs_reads > 1:
+                self.stall.wait(3 * HOOK_TIMEOUT_SECONDS)
+                return
         public = self.public_refs and "/objects/" not in self.path
         if public or self.headers.get("Authorization") == AUTHORIZATION:
             super().do_GET()
@@ -164,6 +173,22 @@ class VersionHooksCredentialsTest(unittest.TestCase):
                     self.assertEqual(run.returncode, 0, run.stderr)
                     self.assertIn("could not fetch the history", run.stderr)
                     self.assertIn("systemMessage", json.loads(run.stdout))
+
+    def test_a_stalled_fetch_still_warns_before_the_timeout(self) -> None:
+        # Past its timeout the hook is killed and an outdated plugin goes unsaid
+        release = threading.Event()
+        self.addCleanup(release.set)
+        with mock.patch.multiple(PrivateRepositoryHandler, public_refs=True, stall=release, refs_reads=0):
+            started = time.monotonic()
+
+            run = plugin_version.run_hook(self.plugin_root, env=self.git_environment(stored=False))
+
+            elapsed = time.monotonic() - started
+            self.assertGreater(PrivateRepositoryHandler.refs_reads, 1, "the fetch never reached the server")
+        self.assertLess(elapsed, HOOK_TIMEOUT_SECONDS)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("could not fetch the history", run.stderr)
+        self.assertIn("systemMessage", json.loads(run.stdout))
 
     def test_a_stored_credential_still_reads_a_private_repository(self) -> None:
         for reason, run_hook in self.hooks.items():
