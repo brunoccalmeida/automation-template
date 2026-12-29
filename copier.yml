@@ -97,6 +97,22 @@ test_types:
   default: "[e2e, api]"
   validator: "{% if not test_types %}Choose at least one test type{% endif %}"
 
+# The systems the pack's CI runs the tests on: the ones the project is developed
+# on (core.md). Linux alone by default, because in a private
+# repository the other runners cost more (ADR 0031). Rendered once into ci.yml,
+# which the project owns: a later change is an edit of the matrix there
+ci_systems:
+  type: str
+  help: The systems the project is developed on, where CI runs its tests (in a private repository, the macOS and Windows runners cost more than Linux)
+  when: "{{ pack == 'ts-playwright' }}"
+  multiselect: true
+  choices:
+    linux: linux
+    macos: macos
+    windows: windows
+  default: "[linux]"
+  validator: "{% if not ci_systems %}Choose at least one system{% endif %}"
+
 # The contracts of core.md (ADR 0003), rendered into the contracts table of
 # the generated CLAUDE.md. A pack answers the commands; left empty, the table
 # reads "Not set" and the mission plugin stops and asks. The branch and the

@@ -18,9 +18,7 @@ Project state between chats, read at the start of each mission. It keeps only th
 
 ## Next mission
 
-[#245](https://github.com/brunoccalmeida/automation-template/issues/245): run the tests on Linux, macOS and Windows (P1), here, in the generated projects and, with one issue in each repository, in the existing ones. CI runs only on Linux, so a test that depended on the system was found by hand ([#244](https://github.com/brunoccalmeida/automation-template/issues/244)).
-
-After it, [#216](https://github.com/brunoccalmeida/automation-template/issues/216): the version hooks can prompt over SSH (P2, bug). It waits for nothing, but no local project uses an SSH address, so the pending work of the other projects, below, may be worth more.
+[#216](https://github.com/brunoccalmeida/automation-template/issues/216): the version hooks can prompt over SSH (P2, bug). It waits for nothing, but no local project uses an SSH address, so the pending work of the other projects, below, may be worth more.
 
 ## Queue
 
@@ -52,9 +50,10 @@ After it, [#216](https://github.com/brunoccalmeida/automation-template/issues/21
 - [#230](https://github.com/brunoccalmeida/automation-template/issues/230): the `Issue items` section of the pull request template.
 - [#209](https://github.com/brunoccalmeida/automation-template/issues/209) and [#236](https://github.com/brunoccalmeida/automation-template/issues/236): `core.md` allows `/mission:ship-dependabot`, the command for every Dependabot pull request.
 - [#238](https://github.com/brunoccalmeida/automation-template/issues/238): `core.md` says that a commit made after the review is reviewed too.
+- [#245](https://github.com/brunoccalmeida/automation-template/issues/245): `core.md` asks for the tests to run on every system the project is developed on, and the `ts-playwright` pack asks which (`ci_systems`). `ci.yml` is rendered once, so an existing project changes its own.
 - [#232](https://github.com/brunoccalmeida/automation-template/issues/232): the docs check fails on a session summary above 2,000 words, and the summary of a new project has no Pitfalls row. `copier update` never touches an existing summary.
 
-Its notes tell the projects to run `copier update`, that a secret in an old merge commit can now turn their CI red, and that a session summary above 2,000 words does too, so it is reduced first.
+Its notes tell the projects to run `copier update`, that the new `ci_systems` answer does not change an existing `ci.yml`, that a secret in an old merge commit can now turn their CI red, and that a session summary above 2,000 words does too, so it is reduced first.
 
 **On the next Dependabot round,** check three things; a gap becomes an issue:
 
@@ -68,6 +67,7 @@ Its notes tell the projects to run `copier update`, that a secret in an old merg
 | --- | --- |
 | playwright-qa-starter-kit | `copier update` from v2.2.0 to v2.2.1. No conflict on a throwaway clone (2026-12-22), and the manual steps of the release notes are done |
 | supabase-app-hardening | `copier update` from v1.0.1 straight to v2.2.1, never to a version in between, which would skip `docs/ai-workflow/README.md` ([#204](https://github.com/brunoccalmeida/automation-template/issues/204)). No conflict on a throwaway clone (2026-12-22). In its next session, check that the template update warning shows ([#195](https://github.com/brunoccalmeida/automation-template/issues/195)) |
+| playwright-qa-starter-kit, supabase-app-hardening, playwright-nextjs-e2e-ci, uat-automation-framework, doc-intake-pipeline | Run the tests on every system the project is developed on ([#245](https://github.com/brunoccalmeida/automation-template/issues/245)), by the issue open in each: [145](https://github.com/brunoccalmeida/playwright-qa-starter-kit/issues/145), [202](https://github.com/brunoccalmeida/supabase-app-hardening/issues/202), [149](https://github.com/brunoccalmeida/playwright-nextjs-e2e-ci/issues/149), [217](https://github.com/brunoccalmeida/uat-automation-framework/issues/217), [107](https://github.com/brunoccalmeida/doc-intake-pipeline/issues/107) |
 | playwright-nextjs-e2e-ci, uat-automation-framework | Copy [`core.md`](../.claude/rules/core.md) unchanged and reduce the project's rules to its own layer ([#45](https://github.com/brunoccalmeida/automation-template/issues/45)). Create the `reviewer-miss` label |
 | doc-intake-pipeline, carreira | Create the `reviewer-miss` label ([#38](https://github.com/brunoccalmeida/automation-template/issues/38)) |
 | supabase-app-hardening, playwright-qa-starter-kit, doc-intake-pipeline, uat-automation-framework | After updating the plugin, move the pitfalls out of the session summary, by the list in `close-mission` step 3 ([#232](https://github.com/brunoccalmeida/automation-template/issues/232)). In the first two, also bring the first paragraph in line with the [template's summary](../template/docs/PROJECT_SESSION_SUMMARY.md.jinja). On 2026-12-24 the summaries had 6,599, 3,398, 3,145 and 2,400 words. Start with supabase-app-hardening, the largest. The first two do it before they update to the next release, whose docs check fails above 2,000 words; doc-intake-pipeline, not generated from the template, gets a check of its own; uat-automation-framework is within its own limit (16,000 characters) and only has pitfalls to move |

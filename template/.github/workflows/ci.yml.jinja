@@ -61,9 +61,18 @@ jobs:
   # Contract `test`: the whole suite, smoke included, against BASE_URL. Set
   # the BASE_URL variable in the repository settings (Actions variables, not
   # secrets: a URL is not a secret); without it the suite stops at startup
-  # naming the variable (src/config/env.ts)
+  # naming the variable (src/config/env.ts). On each system the project is
+  # developed on (core.md): add or remove one in the matrix, and the gate
+  # needs them all. fail-fast off: one system's failure must not cancel the
+  # others, which say whether the problem is of one system or of all
   test:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [{% for system in ci_systems %}{{ {'linux': 'ubuntu', 'macos': 'macos', 'windows': 'windows'}[system] }}-latest{% if not loop.last %}, {% endif %}{% endfor %}]
+{%- raw %}
+    runs-on: ${{ matrix.os }}
+{%- endraw %}
     timeout-minutes: 15
 
     steps:
@@ -107,7 +116,9 @@ jobs:
 {%- endraw %}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+{%- raw %}
+          name: playwright-report-${{ matrix.os }}
+{%- endraw %}
           path: playwright-report
           retention-days: 14
 

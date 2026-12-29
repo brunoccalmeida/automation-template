@@ -98,10 +98,11 @@ def _ok(*args: str, cwd: Path | None = None, env: dict[str, str] | None = None) 
     return result.stdout
 
 
-def _generate(destination: Path, test_types: str) -> None:
+def _generate(destination: Path, test_types: str, **answers: str) -> None:
     _ok(
         COPIER, "copy", "--vcs-ref=HEAD", "--defaults",
         "--data", "project_name=Demo Project", "--data", f"pack={PACK}", "--data", f"test_types={test_types}",
+        *(part for name, value in answers.items() for part in ("--data", f"{name}={value}")),
         str(TEMPLATE_ROOT), str(destination),
     )
 
@@ -337,6 +338,9 @@ class PackProjectTest(unittest.TestCase):
         upload = re.search(r"uses: actions/upload-artifact@[0-9a-f]{40} # v\S+\n(?:        .*\n)+", test_job.group(0))
         self.assertIsNotNone(upload, "the test job uploads no artifact")
         self.assertIn("path: playwright-report", upload.group(0))
+        # Two jobs of a matrix cannot upload to one name (upload-artifact
+        # README, "(Not) Uploading to the same artifact")
+        self.assertIn("name: playwright-report-${{ matrix.os }}\n", upload.group(0), "two systems would upload to one artifact")
         step = test_job.group(0)[: upload.start()].rsplit("- name:", 1)[1]
         self.assertIn("if: ${{ !cancelled() }}", step, "a failing run, the one worth reading, uploads no report")
 
@@ -463,6 +467,28 @@ class PackQuestionsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaisesRegex(RuntimeError, "test type"):
                 _generate(Path(tmp) / "project", "[]")
+
+    def test_ci_tests_run_on_the_systems_the_project_declares(self) -> None:
+        # Linux alone by default: in a private repository the other runners
+        # cost more, so they are a choice (ADR 0031)
+        for answers, expected in (
+            ({}, "ubuntu-latest"),
+            ({"ci_systems": "[linux, macos, windows]"}, "ubuntu-latest, macos-latest, windows-latest"),
+            ({"ci_systems": "[windows]"}, "windows-latest"),
+        ):
+            with self.subTest(answers=answers), tempfile.TemporaryDirectory() as tmp:
+                project = Path(tmp) / "project"
+                _generate(project, "[api]", **answers)
+                text = (project / CI_WORKFLOW).read_text(encoding="utf-8")
+                test_job = re.search(r"\n  test:\n(?:(?:    .*)?\n)*", text)
+                self.assertIsNotNone(test_job, "no test job")
+                self.assertIn(f"\n        os: [{expected}]\n", test_job.group(0))
+                self.assertIn("\n    runs-on: ${{ matrix.os }}\n", test_job.group(0))
+
+    def test_ci_needs_at_least_one_system(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(RuntimeError, "at least one system"):
+                _generate(Path(tmp) / "project", "[api]", ci_systems="[]")
 
     def test_the_pack_enables_its_language_server_plugin(self) -> None:
         # The plugin gives the agent type errors after each edit (#115); the

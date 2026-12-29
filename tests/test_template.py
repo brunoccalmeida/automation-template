@@ -572,7 +572,11 @@ class GeneratedProjectTest(unittest.TestCase):
         project_owned = (*PROJECT_OWNED, *PACK_PROJECT_OWNED)
         template_owned = [path for path in DOCUMENTS if path not in PROJECT_OWNED]
         with tempfile.TemporaryDirectory() as tmp:
-            template, project = Path(tmp) / "template", Path(tmp) / "project"
+            # resolve(): on Windows the temporary directory can come in its
+            # short form (RUNNER~1), and copier update fails when Git answers
+            # with the long one
+            root = Path(tmp).resolve()
+            template, project = root / "template", root / "project"
             template.mkdir()
             shutil.copy2(TEMPLATE_ROOT / "copier.yml", template)
             shutil.copytree(TEMPLATE_ROOT / "template", template / "template")

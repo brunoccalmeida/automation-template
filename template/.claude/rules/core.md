@@ -46,6 +46,14 @@ A test that never failed proves nothing.
 Record in the commit how the failure was seen (command and error). Gates (lint, CI) follow
 the same rule: prove with a probe that they reject what they should.
 
+## Tests run on every system the project is developed on
+
+A test that depends on one operating system passes in CI and fails on someone's machine.
+So CI runs the tests on each system the project is developed on, and the `gate` needs all
+of them. A test that cannot run on one of them says why where it is skipped; when the
+whole suite cannot, or a system is left out for its cost, the reason goes in the project's
+`CLAUDE.md`.
+
 ## Never change a test just to make it pass
 
 A failing test means the code is wrong until shown otherwise; fix the code. Change a test
