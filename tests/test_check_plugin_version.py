@@ -270,7 +270,7 @@ class CheckPluginVersionTest(unittest.TestCase):
         published = commit_file(self.repository, "docs/summary.md", "state\n")
         # Moved, not deleted: Git writes its objects read-only, and Windows
         # refuses to delete a read-only file
-        (self.repository / ".git" / "objects").rename(self.directory / "removed objects")
+        shutil.rmtree(self.repository / ".git" / "objects")
         (self.repository / ".git" / "objects").mkdir()
         root = make_cache_entry(self.directory, installed[:12], self.repository.as_posix())
         listed = git("ls-remote", self.repository.as_posix(), "HEAD", cwd=self.directory)

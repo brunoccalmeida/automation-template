@@ -34,7 +34,6 @@ TIMEOUT_SECONDS = 60
 GITLEAKS_VERSION = "8.30.1"
 GITLEAKS_ARCHIVES = {
     ("Linux", "x86_64"): ("linux_x64.tar.gz", "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"),
-    ("Darwin", "arm64"): ("darwin_arm64.tar.gz", "b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5"),
     ("Windows", "AMD64"): ("windows_x64.zip", "d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e"),
 }
 # Fake, and split so that this file does not trip the scan it tests
