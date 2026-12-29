@@ -62,7 +62,7 @@ You need Python 3.10 or newer, Git 2.27 or newer ([Copier installation](https://
    uv tool install copier==9.19.1    # or: pipx install copier==9.19.1
    ```
 
-2. Generate the project. Copier takes the latest release tag of the template ([Generating a project](https://copier.readthedocs.io/en/stable/generating/)); add `--vcs-ref v1.0.0` to pin one. It asks for the project name, then the pack (the default, `none`, renders the core alone; choose `ts-playwright` for the pack), the test types and the contracts, which have defaults:
+2. Generate the project. Copier takes the latest release tag of the template ([Generating a project](https://copier.readthedocs.io/en/stable/generating/)); add `--vcs-ref v1.0.0` to pin one. It asks for the project name, then the pack (the default, `none`, renders the core alone; choose `ts-playwright` for the pack), the test types, the systems CI runs the tests on (Linux by default; choose each one the project is developed on) and the contracts, which have defaults:
 
    ```sh
    copier copy gh:brunoccalmeida/automation-template my-project

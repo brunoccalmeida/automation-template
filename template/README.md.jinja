@@ -20,7 +20,7 @@ npm run smoke
 | `npm test` | The whole suite |
 | `npm run smoke` | Only the tests tagged `@smoke` |
 
-In CI, set `BASE_URL` as an Actions variable of the repository. The `audit` job fails on a known vulnerability in `package-lock.json` (exceptions and their policy: [`osv-scanner.toml`](osv-scanner.toml)), and each run keeps its HTML report as the `playwright-report` artifact.
+In CI, set `BASE_URL` as an Actions variable of the repository. The `audit` job fails on a known vulnerability in `package-lock.json` (exceptions and their policy: [`osv-scanner.toml`](osv-scanner.toml)), and each run keeps its HTML report as an artifact, `playwright-report-` and the runner's name. The tests run on the systems in the matrix of the `test` job, in [`ci.yml`](.github/workflows/ci.yml); keep there each system the project is developed on.
 
 A command run by a Claude Code tool gets the `dot` reporter (one character per test, failures in full); a terminal gets `list`.
 

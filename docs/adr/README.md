@@ -36,3 +36,4 @@ An accepted record is never rewritten. A decision that changes gets a new record
 | [0028](0028-secret-scan-reads-merge-commits.md) | The secret scan reads merge commits: git's `remerge` format, and a second scan with `first-parent` for merges of three or more parents | Accepted |
 | [0029](0029-one-approval-ships-a-dependabot-batch.md) | One approval of a table ships a batch of Dependabot pull requests; a script decides what that approval does not cover | Accepted; partly superseded by 0030 |
 | [0030](0030-ship-pr-does-not-ship-dependabot-pull-requests.md) | `ship-pr` stops on a Dependabot pull request, since its auto-merge can merge versions nobody approved; `ship-dependabot` ships them, a single one included | Accepted |
+| [0031](0031-tests-run-on-every-system-the-project-is-developed-on.md) | CI runs the tests on every system the project is developed on; the `ts-playwright` pack asks which, with Linux alone as the default | Accepted |
