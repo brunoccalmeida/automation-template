@@ -57,12 +57,22 @@ jobs:
   # dash, which keeps the hook scripts to POSIX sh. Template: the test runs
   # `copier copy` from this checkout and checks the generated project
   # (ADR 0001: the template is tested by rendering it). The tests need sh,
-  # git, copier, curl and pdftotext and fail, never skip, without them; the
-  # Ubuntu image lists curl but not poppler-utils, which has pdftotext. The
+  # git, copier, curl and pdftotext and fail, never skip, without them. The
   # secret-scan tests download the pinned gitleaks (#221).
+  # On every system the template is developed on (#245). fail-fast off: one
+  # system's failure must not cancel the others, which say whether the
+  # problem is of one system or of all. The gate needs the whole matrix.
   test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    # Git Bash on Windows, where the default is PowerShell
+    defaults:
+      run:
+        shell: bash
 
     steps:
       - name: Checkout code
@@ -73,22 +83,31 @@ jobs:
       # Hash-checking mode: every package, transitive ones included, must
       # match a pinned hash, and wheels only, so no build script runs (pip
       # docs, "Secure installs"). The venv keeps Copier apart from the
-      # runner's system Python.
+      # runner's system Python; its programs are in Scripts on Windows and in
+      # bin elsewhere (Python docs, venv).
       - name: Install the pinned Copier
+        env:
+          VENV_BIN: ${{ runner.temp }}/copier/${{ runner.os == 'Windows' && 'Scripts' || 'bin' }}
         run: |
           python3 -m venv "$RUNNER_TEMP/copier"
-          "$RUNNER_TEMP/copier/bin/pip" install --require-hashes --only-binary :all: -r tools/copier/requirements.txt
-          echo "$RUNNER_TEMP/copier/bin" >> "$GITHUB_PATH"
+          "$VENV_BIN/pip" install --require-hashes --only-binary :all: -r tools/copier/requirements.txt
+          echo "$VENV_BIN" >> "$GITHUB_PATH"
 
-      # pdftotext, for the researcher's fetch-source.sh tests (#183)
-      - name: Install pdftotext
+      # pdftotext, for the researcher's fetch-source.sh tests (#183). The
+      # Ubuntu and macOS images lack it; Git for Windows ships it.
+      - name: Install pdftotext (Linux)
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends poppler-utils
-          command -v pdftotext
+
+      - name: Install pdftotext (macOS)
+        if: runner.os == 'macOS'
+        run: brew install poppler
 
       - name: Test the plugin hooks and the template
         run: |
+          command -v sh git copier gh curl pdftotext
           copier --version
           python3 -m unittest discover -s tests -v
 
@@ -99,8 +118,15 @@ jobs:
   # browser, which the core does not (tests/packs/ has no __init__.py, so
   # the core's discover does not reach it).
   pack-ts-playwright:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
 
     steps:
       - name: Checkout code
@@ -115,10 +141,12 @@ jobs:
           node-version-file: template/.node-version
 
       - name: Install the pinned Copier
+        env:
+          VENV_BIN: ${{ runner.temp }}/copier/${{ runner.os == 'Windows' && 'Scripts' || 'bin' }}
         run: |
           python3 -m venv "$RUNNER_TEMP/copier"
-          "$RUNNER_TEMP/copier/bin/pip" install --require-hashes --only-binary :all: -r tools/copier/requirements.txt
-          echo "$RUNNER_TEMP/copier/bin" >> "$GITHUB_PATH"
+          "$VENV_BIN/pip" install --require-hashes --only-binary :all: -r tools/copier/requirements.txt
+          echo "$VENV_BIN" >> "$GITHUB_PATH"
 
       - name: Test the ts-playwright pack
         run: python3 -m unittest discover -s tests/packs -v
