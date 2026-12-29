@@ -107,7 +107,6 @@ jobs:
 
       - name: Test the plugin hooks and the template
         run: |
-          command -v sh git copier gh curl pdftotext
           copier --version
           python3 -m unittest discover -s tests -v
 
